@@ -1,0 +1,236 @@
+<!doctype html><html><head><meta charset='utf-8'><title>Transportation &amp; Freight Automation</title><style>
+@page { size: A4; margin: 16mm 15mm 18mm; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", system-ui, sans-serif; color: #1f2937; font-size: 10.5pt; line-height: 1.5; margin: 0; }
+h1 { font-size: 26pt; margin: 0 0 6pt; color: #0f172a; letter-spacing: -0.5px; }
+h2 { font-size: 16pt; color: #0f766e; margin: 22pt 0 8pt; border-bottom: 2px solid #ccebe6; padding-bottom: 4pt; page-break-after: avoid; }
+h3 { font-size: 12pt; color: #0f172a; margin: 14pt 0 5pt; page-break-after: avoid; }
+p { margin: 0 0 7pt; }
+code { font-family: Consolas, monospace; font-size: 9pt; background: #f1f5f9; padding: 0 3px; border-radius: 3px; }
+pre { font-family: Consolas, monospace; font-size: 8.4pt; background: #0f172a; color: #e2e8f0; padding: 9pt 11pt; border-radius: 6px; white-space: pre-wrap; page-break-inside: avoid; }
+table { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt; font-size: 9.2pt; page-break-inside: auto; }
+th { background: #0f766e; color: #fff; text-align: left; padding: 5pt 6pt; font-weight: 600; }
+td { border-bottom: 1px solid #e5e7eb; padding: 4pt 6pt; vertical-align: top; }
+tr { page-break-inside: avoid; }
+td.num { text-align: right; }
+.cover { height: 255mm; display: flex; flex-direction: column; justify-content: center; page-break-after: always; }
+.cover .kicker { color: #0f766e; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; font-size: 10pt; }
+.cover .sub { font-size: 13pt; color: #475569; margin-bottom: 26pt; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10pt; margin: 14pt 0 26pt; }
+.stat { background: #ecfdf5; border: 1px solid #99d5c9; border-radius: 8px; padding: 12pt; }
+.stat b { display: block; font-size: 22pt; color: #0f766e; line-height: 1.1; }
+.stat span { font-size: 9pt; color: #334155; }
+.meta { color: #475569; font-size: 10pt; }
+.box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 9pt 11pt; margin: 8pt 0; page-break-inside: avoid; }
+.box.ok { background: #f0fdf4; border-color: #86efac; }
+.box.warn { background: #fffbeb; border-color: #fcd34d; }
+figure { margin: 8pt 0 12pt; page-break-inside: avoid; }
+figure img { width: 100%; border-radius: 6px; border: 1px solid #334155; }
+figcaption { font-size: 8.8pt; color: #64748b; margin-top: 3pt; }
+.arch { display: grid; grid-template-columns: 1.1fr 1.6fr 1.3fr; gap: 10pt; align-items: stretch; margin: 10pt 0; page-break-inside: avoid; }
+.col { border-radius: 8px; padding: 8pt; }
+.col h4 { margin: 0 0 6pt; font-size: 10pt; text-transform: uppercase; letter-spacing: 1px; }
+.chip { display: block; background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 4pt 6pt; margin: 4pt 0; font-size: 9pt; }
+.c1 { background: #fff1f2; } .c1 h4 { color: #be123c; }
+.c2 { background: #ecfdf5; } .c2 h4 { color: #0f766e; }
+.c3 { background: #eff6ff; } .c3 h4 { color: #1d4ed8; }
+.lane { border-left: 4px solid #0f766e; padding-left: 9pt; margin: 8pt 0 12pt; page-break-inside: avoid; }
+.pill { display: inline-block; font-size: 8pt; padding: 1pt 6pt; border-radius: 99px; background: #e2e8f0; margin-right: 3pt; }
+.pill.ai { background: #fde68a; } .pill.human { background: #bfdbfe; } .pill.code { background: #bbf7d0; }
+.small { font-size: 8.6pt; }
+.pb { page-break-before: always; }
+
+.gate { background:#eff6ff; } .pill.gov { background:#fecaca; }
+
+ol { margin: 0 0 8pt 16pt; padding: 0; } li { margin-bottom: 3pt; }
+figure img[src$='.svg'] { width: 100%; }
+table.small td { font-size: 8.4pt; padding: 2pt 5pt; }
+</style></head><body><div class="cover"><div class="kicker">Design document · n8n + Claude + Python · logistics</div><h1>Transportation &amp; Freight Automation</h1>
+<div class="sub">Freight Inbox Agent (booking emails to priced bookings) and Freight Ops Autopilot (the whole operations inbox), with human gates and audit.</div>
+<div class="stats"><div class="stat"><b>8</b><span>n8n workflows</span></div><div class="stat"><b>137</b><span>nodes</span></div>
+<div class="stat"><b>16</b><span>AI steps (Claude)</span></div><div class="stat"><b>7</b><span>human gates</span></div></div>
+<div class="meta">Kamran Qadir · Software Architect · November 2026<br>Reference designs and working code by the author.</div></div>
+<h2>1. The problem</h2>
+<p>A mid-size carrier, 3PL or forwarder runs on its operations inbox: new bookings, "where is my freight", invoice queries,
+proof-of-delivery paperwork, complaints and noise. A coordinator reads every message, re-keys bookings into the TMS, looks up shipments,
+re-rates invoices by hand and chases signatures. Response times stretch to hours and re-keying causes errors.</p>
+<h2>2. Two solutions, one pattern</h2>
+<table><tr><th></th><th>Freight Inbox Agent</th><th>Freight Ops Autopilot</th></tr>
+<tr><td>Scope</td><td>Booking emails → validated, priced booking</td><td>The whole operations inbox: six intent lanes, documents, knowledge base, daily briefing</td></tr>
+<tr><td>Where the AI runs</td><td>Python FastAPI service: Claude structured outputs, rules, rate card, BM25 policy retrieval</td><td>n8n LangChain nodes: classifier, extractors, tracking agent with tools, RAG over policies</td></tr>
+<tr><td>n8n role</td><td>Gmail trigger → API → Slack (bookings or review)</td><td>Orchestration of 5 workflows with gates, audit and an error workflow</td></tr>
+<tr><td>Human control</td><td>Risky or incomplete bookings go to <code>#freight-review</code></td><td>Slack approval gates for replies, disputes, complaints, filings and policy changes</td></tr>
+<tr><td>Status</td><td>Working code: 16 tests, Docker, runs locally with n8n</td><td>Importable n8n design, 119 nodes</td></tr></table>
+<div class="box ok"><b>Target outcome.</b> Every message routed within a minute. Clean bookings, tracking answers and filed documents need
+no human touch; disputes, flagged bookings and complaints reach the right person in Slack with the facts, a draft reply and an
+Approve/Reject button. Every step is written to an audit log.</div>
+<table><tr><th>Measure</th><th>Today (typical)</th><th>Target</th></tr>
+<tr><td>Time to first response</td><td>2–6 hours</td><td>&lt; 2 minutes (automated lanes), &lt; 30 minutes (approval lanes)</td></tr>
+<tr><td>Bookings re-keyed by hand</td><td>100%</td><td>&lt; 30% (only those flagged for review)</td></tr>
+<tr><td>Invoice disputes resolved first time</td><td>~60%</td><td>&gt; 90%, every reply backed by a line-by-line re-rate</td></tr>
+<tr><td>PODs filed against the right consignment</td><td>manual, same day</td><td>automatic within minutes; exceptions flagged</td></tr></table>
+<h2 class="pb">Solution architecture</h2><figure><img src="images/arch-00-transportation.svg" ><figcaption>Figure 1. Solution architecture generated from the workflow JSON: inputs on the left, workflows in the middle, systems on the right; Claude above, human gates and audit below.</figcaption></figure><table><tr><th>Workflow</th><th>Trigger</th><th>Nodes</th><th>AI</th><th>Gates</th><th>n8n id</th></tr><tr><td><b>Freight Inbox Agent (Gmail + Slack)</b></td><td>Gmail, every minute</td><td class=num>6</td><td class=num>0</td><td class=num>0</td><td><code>FreightInboxGmailSl1</code></td></tr>
+<tr><td><b>Freight Inbox Agent (self-test)</b></td><td>Manual</td><td class=num>6</td><td class=num>0</td><td class=num>0</td><td><code>FreightInboxSelfTst</code></td></tr>
+<tr><td><b>Freight Inbox Agent (webhook demo)</b></td><td>Webhook</td><td class=num>6</td><td class=num>0</td><td class=num>0</td><td><code>FreightInboxWebhook1</code></td></tr>
+<tr><td><b>1 Intake &amp; AI Router</b></td><td>Gmail + portal/EDI webhook</td><td class=num>71</td><td class=num>10</td><td class=num>5</td><td><code>FOAIntakeRouter01</code></td></tr>
+<tr><td><b>2 Document Processing</b></td><td>Called by router</td><td class=num>20</td><td class=num>2</td><td class=num>1</td><td><code>FOADocProcessing1</code></td></tr>
+<tr><td><b>3 Knowledge Base (RAG) Ingestion</b></td><td>Nightly 01:00</td><td class=num>14</td><td class=num>3</td><td class=num>1</td><td><code>FOAKnowledgeBase1</code></td></tr>
+<tr><td><b>4 Daily Ops Briefing</b></td><td>Weekdays 06:00</td><td class=num>10</td><td class=num>1</td><td class=num>0</td><td><code>FOADailyBriefing1</code></td></tr>
+<tr><td><b>5 Error Handler</b></td><td>Any workflow error</td><td class=num>4</td><td class=num>0</td><td class=num>0</td><td><code>FOAErrorHandler01</code></td></tr></table><h2 class="pb">Workflow 1: Freight Inbox Agent (Gmail + Slack)</h2><p>The production path of the Freight Inbox Agent: new booking emails in Gmail are sent to the Python API, which returns a decision; n8n posts to the right Slack channel.</p><figure><img src="images/arch-01-freight-inbox-agent-gmail-slack.svg" ><figcaption>Figure 2. Architecture of “Freight Inbox Agent (Gmail + Slack)”: 6 nodes, 0 human gate(s); 2 rule and mapping nodes are summarised, not drawn.</figcaption></figure><h3>How it works</h3><ol><li>Gmail trigger polls the bookings mailbox every minute.</li><li>HTTP request to <code>POST /process</code> on the FastAPI service. Inside: Claude extracts a structured booking (Pydantic schema), rules validate it (required fields, weight limits, service area, dangerous goods), the rate card prices it, BM25 retrieves the operations policies that apply, and a reply is drafted.</li><li><code>auto_accept</code> → <code>#freight-bookings</code> (or the TMS API); <code>needs_review</code> → <code>#freight-review</code> with reasons, quote and policies. A person decides every flagged booking.</li></ol><figure><img src="images/n8n-freight-inbox.png" ><figcaption>Figure 3. Freight Inbox Agent in n8n: Gmail trigger, the Python API call and the two Slack outcomes.</figcaption></figure><h2 class="pb">Workflow 2: Freight Inbox Agent (self-test)</h2><p>Manual self-test: sends a sample booking to the API and checks the decision, so the stack can be verified after deployment without a real email.</p><figure><img src="images/arch-02-freight-inbox-agent-self-test.svg" ><figcaption>Figure 4. Architecture of “Freight Inbox Agent (self-test)”: 6 nodes, 0 human gate(s); 4 rule and mapping nodes are summarised, not drawn.</figcaption></figure><h2 class="pb">Workflow 3: Freight Inbox Agent (webhook demo)</h2><p>Webhook version of the same flow for portals and demos: POST a booking email, get the decision and quote back in the response, with the same Slack routing.</p><figure><img src="images/arch-03-freight-inbox-agent-webhook-demo.svg" ><figcaption>Figure 5. Architecture of “Freight Inbox Agent (webhook demo)”: 6 nodes, 0 human gate(s); 3 rule and mapping nodes are summarised, not drawn.</figcaption></figure><h2 class="pb">Workflow 4: Intake &amp; AI Router</h2><p>The Freight Ops Autopilot entry point. Gmail and a portal/EDI webhook feed one intake with governance controls; Claude scores sentiment and routes each message to one of six lanes.</p><figure><img src="images/arch-04-1-intake-ai-router.svg" ><figcaption>Figure 6. Architecture of “1 Intake &amp; AI Router”: 71 nodes, 5 human gate(s); 14 rule and mapping nodes are summarised, not drawn.</figcaption></figure><h3>How it works</h3><ol><li>Kill switch, PII redaction and a prompt-injection check that quarantines suspicious mail; then Claude sentiment and the intent classifier (Haiku).</li><li><b>Booking</b>: Claude Opus extracts the booking; the Freight Inbox Agent API validates and quotes; dispatcher approval for flagged bookings.</li><li><b>Tracking</b>: a Claude agent with three read-only TMS tools and Postgres memory drafts the answer; customer-service gate unless autonomy is on.</li><li><b>Invoice dispute</b>: Claude extracts the disputed lines; deterministic re-rate in code; finance approval (maker-checker for credit notes).</li><li><b>Documents</b>: runs the document-processing workflow. <b>Complaint</b>: priority scoring and an ops-escalation gate. <b>Other</b>: <code>#ops-inbox</code>, nothing silently dropped.</li></ol><div class="box warn"><b>Human gates in this workflow:</b> Dispatcher approval (Slack) (#dispatch); Finance approval (Slack) (#finance); Tracking reply (#customer-service); No-variance reply (#finance); Complaint acknowledgement (#ops-escalations). A gate that times out counts as not approved.</div><figure><img src="images/01-router-overview.png" ><figcaption>Figure 7. Intake & AI Router in the n8n editor: intake and governance on the left, six intent lanes on the right.</figcaption></figure><h2 class="pb">Workflow 5: Document Processing</h2><p>Splits attachments by type: PDFs to text extraction, photos to Claude vision. A structured record is cross-checked with the TMS before filing; mismatches wait for POD review.</p><figure><img src="images/arch-05-2-document-processing.svg" ><figcaption>Figure 8. Architecture of “2 Document Processing”: 20 nodes, 1 human gate(s); 9 rule and mapping nodes are summarised, not drawn.</figcaption></figure><div class="box warn"><b>Human gates in this workflow:</b> Confirm filing (#pod-review). A gate that times out counts as not approved.</div><figure><img src="images/03-documents.png" ><figcaption>Figure 9. The workflow in the n8n editor (imported from <code>FOADocProcessing1</code>). Red triangles mark nodes waiting for credentials.</figcaption></figure><h2 class="pb">Workflow 6: Knowledge Base (RAG) Ingestion</h2><p>Nightly re-index of changed policy documents into Qdrant. Because these documents change what the customer-facing agent says, the list of changes is approved in <code>#ops-policy</code> first.</p><figure><img src="images/arch-06-3-knowledge-base-rag-ingestion.svg" ><figcaption>Figure 10. Architecture of “3 Knowledge Base (RAG) Ingestion”: 14 nodes, 1 human gate(s); 4 rule and mapping nodes are summarised, not drawn.</figcaption></figure><div class="box warn"><b>Human gates in this workflow:</b> Approve policy changes (#ops-policy). A gate that times out counts as not approved.</div><figure><img src="images/04-knowledge-base.png" ><figcaption>Figure 11. The workflow in the n8n editor (imported from <code>FOAKnowledgeBase1</code>). Red triangles mark nodes waiting for credentials.</figcaption></figure><h2 class="pb">Workflow 7: Daily Ops Briefing</h2><p>Weekdays 06:00: three data sources in parallel, bundled and summarised by Claude, sent to Slack and email for the morning operations meeting.</p><figure><img src="images/arch-07-4-daily-ops-briefing.svg" ><figcaption>Figure 12. Architecture of “4 Daily Ops Briefing”: 10 nodes, 0 human gate(s); 2 rule and mapping nodes are summarised, not drawn.</figcaption></figure><figure><img src="images/05-daily-briefing.png" ><figcaption>Figure 13. The workflow in the n8n editor (imported from <code>FOADailyBriefing1</code>). Red triangles mark nodes waiting for credentials.</figcaption></figure><h2 class="pb">Workflow 8: Error Handler</h2><p>Error workflow for the Freight Ops flows: Slack alert with execution link and an audit row.</p><figure><img src="images/arch-08-5-error-handler.svg" ><figcaption>Figure 14. Architecture of “5 Error Handler”: 4 nodes, 0 human gate(s); 1 rule and mapping nodes are summarised, not drawn.</figcaption></figure><h2 class="pb">Governance and human gates</h2>
+<table><tr><th>Control</th><th>Freight Inbox Agent</th><th>Freight Ops Autopilot</th></tr>
+<tr><td>Kill switch</td><td>Stop the n8n workflow; API returns decisions only</td><td><code>AUTOMATION_PAUSED</code> IF at the start of intake</td></tr>
+<tr><td>PII and injection</td><td>Only the email body goes to Claude, with structured output validated by Pydantic</td><td>Redaction + injection quarantine before any model</td></tr>
+<tr><td>AI cannot act alone</td><td>Risky/incomplete bookings always go to review</td><td>Agent tools are read-only; writes sit behind gates</td></tr>
+<tr><td>Money</td><td>Rate card in code, not AI</td><td>Re-rate in code; credit notes need maker-checker</td></tr>
+<tr><td>Fail-closed</td><td>Errors → review channel</td><td>Gate timeout = not approved; error workflow</td></tr>
+<tr><td>Audit</td><td>Decision, reasons and quote returned per booking</td><td><code>audit_log</code> rows on every lane</td></tr></table>
+<h3>Gate register (7 gates, read from the workflows)</h3><table><tr><th>Workflow</th><th>Gate</th><th>Slack channel</th><th>Role</th><th>Timeout</th></tr><tr><td>1 Intake &amp; AI Router</td><td>Dispatcher approval (Slack)</td><td><code>#dispatch</code></td><td>approval</td><td>4 hours</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Finance approval (Slack)</td><td><code>#finance</code></td><td>approval</td><td>4 hours</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>tracking reply</td><td><code>#customer-service</code></td><td>approval</td><td>4 hours</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>no-variance reply</td><td><code>#finance</code></td><td>approval</td><td>4 hours</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>complaint acknowledgement</td><td><code>#ops-escalations</code></td><td>approval</td><td>0.5 hours</td></tr>
+<tr><td>2 Document Processing</td><td>confirm filing</td><td><code>#pod-review</code></td><td>approval</td><td>4 hours</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>approve policy changes</td><td><code>#ops-policy</code></td><td>approval</td><td>12 hours</td></tr></table>
+<h2 class="pb">Freight Inbox Agent: service internals</h2>
+<figure><img src="images/freight-inbox-service-architecture.png"><figcaption>The Python service behind the Freight Inbox Agent: extract (Claude structured outputs, with an offline rules fallback), validate, quote, retrieve policies, draft reply.</figcaption></figure>
+<h2>Deployment</h2>
+<p><b>Freight Inbox Agent</b>: <code>docker compose up</code> starts the FastAPI service and n8n; 16 automated tests; Gmail and Slack credentials
+in n8n. <b>Freight Ops Autopilot</b>: n8n (queue mode for production), Postgres for audit and chat memory, Qdrant for policies, Claude through
+the Anthropic API; workflows import inactive with <code>n8n import:workflow</code>.</p>
+<h2 class="pb">Appendix A. Node inventory (137 nodes)</h2><table class="small"><tr><th>Workflow</th><th>Node</th><th>Type</th></tr><tr><td>Freight Inbox Agent (Gmail + Slack)</td><td>Gmail: new booking email</td><td>Gmail trigger</td></tr>
+<tr><td>Freight Inbox Agent (Gmail + Slack)</td><td>Normalise email</td><td>Edit fields</td></tr>
+<tr><td>Freight Inbox Agent (Gmail + Slack)</td><td>Process booking</td><td>HTTP request</td></tr>
+<tr><td>Freight Inbox Agent (Gmail + Slack)</td><td>Needs review?</td><td>IF</td></tr>
+<tr><td>Freight Inbox Agent (Gmail + Slack)</td><td>Slack: #freight-review</td><td>Slack</td></tr>
+<tr><td>Freight Inbox Agent (Gmail + Slack)</td><td>Slack: #freight-bookings</td><td>Slack</td></tr>
+<tr><td>Freight Inbox Agent (self-test)</td><td>Run self-test</td><td>Manual trigger</td></tr>
+<tr><td>Freight Inbox Agent (self-test)</td><td>Sample booking email</td><td>Edit fields</td></tr>
+<tr><td>Freight Inbox Agent (self-test)</td><td>Process booking</td><td>HTTP request</td></tr>
+<tr><td>Freight Inbox Agent (self-test)</td><td>Needs review?</td><td>IF</td></tr>
+<tr><td>Freight Inbox Agent (self-test)</td><td>Review queue</td><td>Edit fields</td></tr>
+<tr><td>Freight Inbox Agent (self-test)</td><td>Auto-accept</td><td>Edit fields</td></tr>
+<tr><td>Freight Inbox Agent (webhook demo)</td><td>Booking email in</td><td>Webhook</td></tr>
+<tr><td>Freight Inbox Agent (webhook demo)</td><td>Process booking</td><td>HTTP request</td></tr>
+<tr><td>Freight Inbox Agent (webhook demo)</td><td>Needs review?</td><td>IF</td></tr>
+<tr><td>Freight Inbox Agent (webhook demo)</td><td>Review queue</td><td>Edit fields</td></tr>
+<tr><td>Freight Inbox Agent (webhook demo)</td><td>Auto-accept</td><td>Edit fields</td></tr>
+<tr><td>Freight Inbox Agent (webhook demo)</td><td>Respond</td><td>Respond to webhook</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Gmail: customer inbox</td><td>Gmail trigger</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Webhook: portal / EDI</td><td>Webhook</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Normalise email</td><td>Edit fields</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Normalise portal</td><td>Edit fields</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Merge channels</td><td>Merge</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Fingerprint + dedupe</td><td>Code (JS)</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Audit: received</td><td>Postgres</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Sentiment</td><td>AI: sentiment</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Claude Haiku (sentiment)</td><td>AI model: Claude</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Attach sentiment</td><td>Edit fields</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Classify intent</td><td>AI: text classifier</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Claude Haiku (router)</td><td>AI model: Claude</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Extract booking</td><td>AI: information extractor</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Claude Opus (extraction)</td><td>AI model: Claude</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Validate + quote (Freight API)</td><td>HTTP request</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Auto-accept?</td><td>IF</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>TMS: create booking</td><td>HTTP request</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Reply: booking confirmed</td><td>Gmail</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Dispatcher approval (Slack)</td><td>Slack</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Approved?</td><td>IF</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Reply: need more details</td><td>Gmail</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Audit: booking</td><td>Postgres</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Tracking agent</td><td>AI agent</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Claude Opus (agent)</td><td>AI model: Claude</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Memory (Postgres)</td><td>AI memory: Postgres</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Tool: get shipment</td><td>AI tool: HTTP</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Tool: live ETA</td><td>AI tool: HTTP</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Tool: policy search (Qdrant)</td><td>Vector store: Qdrant</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Embeddings (policies)</td><td>Embeddings</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Reply: tracking answer</td><td>Gmail</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Audit: tracking</td><td>Postgres</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Extract dispute</td><td>AI: information extractor</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Claude Opus (dispute)</td><td>AI model: Claude</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>TMS: get invoice</td><td>HTTP request</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>TMS: contract rates</td><td>HTTP request</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Re-rate invoice</td><td>Code (JS)</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Variance over tolerance?</td><td>IF</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Draft explanation</td><td>AI: LLM chain</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Claude Opus (finance writer)</td><td>AI model: Claude</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Finance approval (Slack)</td><td>Slack</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Reply: dispute outcome</td><td>Gmail</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Reply: invoice is correct</td><td>Gmail</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Audit: dispute</td><td>Postgres</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Run: document processing</td><td>Execute sub-workflow</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Reply: documents received</td><td>Gmail</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Audit: documents</td><td>Postgres</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>CRM: customer tier</td><td>HTTP request</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Score priority</td><td>Code (JS)</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Helpdesk: create ticket</td><td>HTTP request</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Slack: #ops-escalations</td><td>Slack</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Reply: complaint acknowledged</td><td>Gmail</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Audit: complaint</td><td>Postgres</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Slack: #ops-inbox (unrouted)</td><td>Slack</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Kill switch: paused?</td><td>IF</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Slack: paused, handle manually</td><td>Slack</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Redact PII + injection check</td><td>Code (JS)</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Injection suspected?</td><td>IF</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Slack: quarantined for review</td><td>Slack</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Booking autonomy = auto?</td><td>IF</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Tracking autonomy = auto?</td><td>IF</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Gate: tracking reply</td><td>Slack</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Gate: tracking reply: approved?</td><td>IF</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Slack: reply manually (tracking)</td><td>Slack</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Credit approved?</td><td>IF</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Slack: Finance handles (credit)</td><td>Slack</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Gate: no-variance reply</td><td>Slack</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Gate: no-variance reply: approved?</td><td>IF</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Slack: Finance handles (no variance)</td><td>Slack</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Gate: complaint acknowledgement</td><td>Slack</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Gate: complaint acknowledgement: approved?</td><td>IF</td></tr>
+<tr><td>1 Intake &amp; AI Router</td><td>Ops replies personally</td><td>No-op</td></tr>
+<tr><td>2 Document Processing</td><td>When called by router</td><td>Sub-workflow trigger</td></tr>
+<tr><td>2 Document Processing</td><td>Split attachments</td><td>Split out</td></tr>
+<tr><td>2 Document Processing</td><td>PDF or image?</td><td>Switch</td></tr>
+<tr><td>2 Document Processing</td><td>Read PDF text</td><td>Extract from file</td></tr>
+<tr><td>2 Document Processing</td><td>Claude vision: read photo</td><td>AI: Claude vision</td></tr>
+<tr><td>2 Document Processing</td><td>Unsupported file</td><td>No-op</td></tr>
+<tr><td>2 Document Processing</td><td>Merge text</td><td>Merge</td></tr>
+<tr><td>2 Document Processing</td><td>Extract document record</td><td>AI: information extractor</td></tr>
+<tr><td>2 Document Processing</td><td>Claude Opus (documents)</td><td>AI model: Claude</td></tr>
+<tr><td>2 Document Processing</td><td>TMS: get consignment</td><td>HTTP request</td></tr>
+<tr><td>2 Document Processing</td><td>Cross-check</td><td>Code (JS)</td></tr>
+<tr><td>2 Document Processing</td><td>Clean read?</td><td>IF</td></tr>
+<tr><td>2 Document Processing</td><td>Drive: file document</td><td>Google Drive</td></tr>
+<tr><td>2 Document Processing</td><td>TMS: attach + update status</td><td>HTTP request</td></tr>
+<tr><td>2 Document Processing</td><td>Slack: #pod-review</td><td>Slack</td></tr>
+<tr><td>2 Document Processing</td><td>Summarise for router</td><td>Aggregate</td></tr>
+<tr><td>2 Document Processing</td><td>Return result</td><td>Edit fields</td></tr>
+<tr><td>2 Document Processing</td><td>Docs autonomy = auto?</td><td>IF</td></tr>
+<tr><td>2 Document Processing</td><td>Gate: confirm filing</td><td>Slack</td></tr>
+<tr><td>2 Document Processing</td><td>Gate: confirm filing: approved?</td><td>IF</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>Nightly 01:00</td><td>Schedule trigger</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>Drive: changed policy docs</td><td>Google Drive</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>One file at a time</td><td>Loop over items</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>Drive: download</td><td>Google Drive</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>Qdrant: upsert chunks</td><td>Vector store: Qdrant</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>Load document</td><td>AI: document loader</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>Split text</td><td>AI: text splitter</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>Embeddings</td><td>Embeddings</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>Slack: KB updated</td><td>Slack</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>List for approval</td><td>Aggregate</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>Gate: approve policy changes</td><td>Slack</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>Gate: approve policy changes: approved?</td><td>IF</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>Slack: re-index skipped</td><td>Slack</td></tr>
+<tr><td>3 Knowledge Base (RAG) Ingestion</td><td>Files to index</td><td>Code (JS)</td></tr>
+<tr><td>4 Daily Ops Briefing</td><td>Weekdays 06:00</td><td>Schedule trigger</td></tr>
+<tr><td>4 Daily Ops Briefing</td><td>TMS: today&#x27;s jobs</td><td>HTTP request</td></tr>
+<tr><td>4 Daily Ops Briefing</td><td>TMS: at-risk deliveries</td><td>HTTP request</td></tr>
+<tr><td>4 Daily Ops Briefing</td><td>Inbox stats (yesterday)</td><td>Postgres</td></tr>
+<tr><td>4 Daily Ops Briefing</td><td>Combine</td><td>Merge</td></tr>
+<tr><td>4 Daily Ops Briefing</td><td>Bundle data</td><td>Aggregate</td></tr>
+<tr><td>4 Daily Ops Briefing</td><td>Write briefing</td><td>AI: LLM chain</td></tr>
+<tr><td>4 Daily Ops Briefing</td><td>Claude Opus (briefing)</td><td>AI model: Claude</td></tr>
+<tr><td>4 Daily Ops Briefing</td><td>Slack: #ops-daily</td><td>Slack</td></tr>
+<tr><td>4 Daily Ops Briefing</td><td>Email: ops manager</td><td>Gmail</td></tr>
+<tr><td>5 Error Handler</td><td>On workflow error</td><td>Error trigger</td></tr>
+<tr><td>5 Error Handler</td><td>Format alert</td><td>Code (JS)</td></tr>
+<tr><td>5 Error Handler</td><td>Slack: #automation-alerts</td><td>Slack</td></tr>
+<tr><td>5 Error Handler</td><td>Audit: error</td><td>Postgres</td></tr></table></body></html>
