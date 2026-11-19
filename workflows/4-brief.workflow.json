@@ -82,7 +82,7 @@
       "typeVersion": 4.3,
       "position": [
         240,
-        0
+        21
       ],
       "retryOnFail": true,
       "maxTries": 3,
@@ -99,7 +99,7 @@
       "typeVersion": 1.1,
       "position": [
         240,
-        160
+        202
       ]
     },
     {
@@ -180,7 +180,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        1180,
+        1247,
         -100
       ],
       "webhookId": "a564f6a7-4b50-5d1b-be46-799712e37cad"
@@ -200,7 +200,7 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.2,
       "position": [
-        1180,
+        1247,
         100
       ],
       "webhookId": "5decbb40-1734-5593-826f-7dff15be71e5"

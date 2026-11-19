@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import json
 
+from layout import declutter
+
 B = "n8n-nodes-base."
 LC = "@n8n/n8n-nodes-langchain."
 
@@ -141,3 +143,8 @@ def azure(flows):
                       .replace("into the Qdrant collection", "into the Azure AI Search index")
                       .replace("Google Drive and updates the TMS", "Azure Blob Storage and updates the TMS"))
                 n["parameters"]["content"] = c
+
+
+def tidy(flows):
+    for f in flows:
+        assert declutter(f.nodes, f.conn), f'could not remove overlaps in {f.name}'

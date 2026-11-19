@@ -32,7 +32,7 @@ WF_IDS = {
 }
 
 
-from azure_layer import azure
+from azure_layer import azure, tidy
 
 
 class Flow:
@@ -783,7 +783,9 @@ def main():
     govern_kb(k)
     audit_handoffs(m, k)
     flows = [m, d, k, build_brief(), build_err()]
-    azure(flows)   # Transynq runs on Azure: Azure SQL, Blob Storage, AI Search, Azure OpenAI embeddings, Redis
+    azure(flows)
+    tidy(flows)    # no overlapping nodes
+    # Transynq runs on Azure: Azure SQL, Blob Storage, AI Search, Azure OpenAI embeddings, Redis
     total = 0
     for i, fl in enumerate(flows, 1):
         data = fl.export()
