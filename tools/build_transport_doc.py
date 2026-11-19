@@ -104,7 +104,7 @@ if __name__ == "__main__":
     build(dict(
         title="Transportation & Freight Automation", kicker="Design document · n8n + Claude + Python · Transynq on Azure SQL + Azure",
         subtitle="Freight Inbox Agent (booking emails to priced bookings) and Freight Ops Autopilot (the whole operations inbox), with human gates and audit.",
-        disclaimer="Reference designs and working code by the author.",
+        disclaimer="Reference designs and working code by Kamran Qadir, Founder & Chief Architect of Transynq, the .NET / Azure transport management system these flows are built for.",
         out=ROOT / "docs" / "Transportation-Flows-Design.html", images="images",
         wf_paths=sorted(INBOX.glob("*.json")) + sorted((ROOT / "workflows").glob("*.json")), systems=SYSTEMS,
         triggers={"FreightInboxGmailSl1": "Gmail, every minute", "FreightInboxSelfTst": "Manual", "FreightInboxWebhook1": "Webhook",
