@@ -1,0 +1,584 @@
+{
+  "id": "FOADocProcessing1",
+  "name": "Freight Ops Autopilot: 2 Document Processing",
+  "active": false,
+  "versionId": "c07d9370-7512-5a80-a537-0d08476e1aa9",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Document processing (sub-workflow)\nSplits attachments, reads PDFs as text and photos with Claude vision, extracts a structured POD / BOL / DG record, checks it against the TMS consignment, files it in Google Drive and updates the TMS. Low-confidence reads go to a person.",
+        "width": 680,
+        "height": 200
+      },
+      "id": "9852d56a-8bda-56d4-bcc5-85f9fb692c32",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "3182edc1-81e4-5797-ab21-5ff77d1beaa2",
+      "name": "When called by router",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "$binary",
+        "options": {}
+      },
+      "id": "45f60ea2-823f-5fe6-9d98-d7ac5d9be7ce",
+      "name": "Split attachments",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $binary.data.mimeType }}",
+                    "rightValue": "application/pdf",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "pdf"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $binary.data.mimeType }}",
+                    "rightValue": "image/",
+                    "operator": {
+                      "type": "string",
+                      "operation": "startsWith"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "image"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "6d38af1a-1607-540c-b4ca-832d9fac669f",
+      "name": "PDF or image?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "id": "cf17e94a-5413-5a3b-957a-63defa958eaf",
+      "name": "Read PDF text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-opus-5-5"
+        },
+        "text": "Transcribe this freight document (proof of delivery, bill of lading or dangerous goods declaration) exactly. Include consignment numbers, names, signatures present (yes/no), dates and any handwritten notes.",
+        "inputType": "binary",
+        "options": {}
+      },
+      "id": "2cb7eca5-de50-5814-9757-3e5674ef7399",
+      "name": "Claude vision: read photo",
+      "type": "@n8n/n8n-nodes-langchain.anthropic",
+      "typeVersion": 1,
+      "position": [
+        680,
+        120
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "00373333-5365-52b8-8ee3-f96572df588d",
+      "name": "Unsupported file",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        680,
+        320
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "3ca3b733-eb02-5d3d-8247-b1a7750495b8",
+      "name": "Merge text",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.text || $json.content }}",
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"document_type\": \"POD\",\n  \"consignment_number\": \"CN123456\",\n  \"received_by\": \"J. Smith\",\n  \"signed\": true,\n  \"delivered_at\": \"2026-11-20T14:05:00+11:00\",\n  \"pieces_received\": 6,\n  \"damage_noted\": false,\n  \"notes\": \"\",\n  \"confidence\": 0.93\n}",
+        "options": {
+          "systemPromptTemplate": "Extract the document record. confidence is 0-1: how sure you are that every field is right. Never guess consignment numbers."
+        }
+      },
+      "id": "dd65f815-1940-5fe8-991d-7e11df39c96a",
+      "name": "Extract document record",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        1140,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-opus-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "256ae86f-d6e0-578b-9ef6-54a08ecc5153",
+      "name": "Claude Opus (documents)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1140,
+        230
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.TMS_API_URL || 'https://tms.example.com/api' }}/consignments/{{ $json.output.consignment_number }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "a47aad03-83e8-5130-b43c-e2e2b01b0a1d",
+      "name": "TMS: get consignment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1380,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const doc = $('Extract document record').item.json.output;\nconst cn = $json;\nconst issues = [];\nif (!cn || !cn.number) issues.push('Consignment not found in TMS');\nif (doc.pieces_received && cn.pieces && doc.pieces_received !== cn.pieces) issues.push(`Pieces ${doc.pieces_received} vs booked ${cn.pieces}`);\nif (doc.document_type === 'POD' && !doc.signed) issues.push('POD is not signed');\nif (doc.damage_noted) issues.push('Damage noted on delivery');\nif ((doc.confidence ?? 0) < 0.85) issues.push(`Low read confidence ${doc.confidence}`);\nreturn [{ json: { ...doc, consignment: cn.number, issues, ok: issues.length === 0 } }];"
+      },
+      "id": "af924900-a64f-598d-8747-c185f9474435",
+      "name": "Cross-check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1620,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "82f1f2d3-0185-580d-8119-8038b2ba3de1",
+              "leftValue": "={{ $json.ok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "01353867-56f5-5124-a517-5fedce4eac72",
+      "name": "Clean read?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1860,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "name": "={{ $json.consignment }}_{{ $json.document_type }}_{{ $now.toFormat('yyyyMMdd-HHmm') }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.DOCS_FOLDER_ID || 'root' }}"
+        },
+        "options": {}
+      },
+      "id": "5f4202e2-5aa7-5a7d-96ab-76e1b0e072eb",
+      "name": "Drive: file document",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2100,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.TMS_API_URL || 'https://tms.example.com/api' }}/consignments/{{ $('Cross-check').item.json.consignment }}/documents",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: $('Cross-check').item.json.document_type, drive_file_id: $json.id, delivered_at: $('Cross-check').item.json.delivered_at }) }}"
+      },
+      "id": "5574eebc-8f7c-58d7-b93d-d81916679134",
+      "name": "TMS: attach + update status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2340,
+        -120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#pod-review",
+          "mode": "name"
+        },
+        "text": "=:page_facing_up: Document needs a check: {{ $json.document_type }} for {{ $json.consignment || 'unknown consignment' }}\n{{ $json.issues.map(i => '\u2022 ' + i).join('\\n') }}",
+        "otherOptions": {}
+      },
+      "id": "94963040-12b7-5bfc-b7ac-0c422086b2e8",
+      "name": "Slack: #pod-review",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        2100,
+        140
+      ],
+      "webhookId": "ba09159a-cd4e-5ce9-b32c-7144216330a7"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "documents",
+        "options": {}
+      },
+      "id": "b0a24333-22b2-57f1-b2a2-b3c21b434baf",
+      "name": "Summarise for router",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        2580,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7347ed66-6f84-5556-9157-0614d90a359b",
+              "name": "files_processed",
+              "value": "={{ $json.documents.length }}",
+              "type": "string"
+            },
+            {
+              "id": "65c5229a-63ed-54c0-a5b5-333154053450",
+              "name": "consignment",
+              "value": "={{ $json.documents[0]?.consignment }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "4cf20368-17cf-5b09-8e9e-e98e51d43432",
+      "name": "Return result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2800,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Claude Opus (documents)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract document record",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When called by router": {
+      "main": [
+        [
+          {
+            "node": "Split attachments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split attachments": {
+      "main": [
+        [
+          {
+            "node": "PDF or image?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF or image?": {
+      "main": [
+        [
+          {
+            "node": "Read PDF text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Claude vision: read photo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unsupported file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read PDF text": {
+      "main": [
+        [
+          {
+            "node": "Merge text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude vision: read photo": {
+      "main": [
+        [
+          {
+            "node": "Merge text",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge text": {
+      "main": [
+        [
+          {
+            "node": "Extract document record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract document record": {
+      "main": [
+        [
+          {
+            "node": "TMS: get consignment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TMS: get consignment": {
+      "main": [
+        [
+          {
+            "node": "Cross-check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cross-check": {
+      "main": [
+        [
+          {
+            "node": "Clean read?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean read?": {
+      "main": [
+        [
+          {
+            "node": "Drive: file document",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack: #pod-review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive: file document": {
+      "main": [
+        [
+          {
+            "node": "TMS: attach + update status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TMS: attach + update status": {
+      "main": [
+        [
+          {
+            "node": "Summarise for router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: #pod-review": {
+      "main": [
+        [
+          {
+            "node": "Summarise for router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise for router": {
+      "main": [
+        [
+          {
+            "node": "Return result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "FOAErrorHandler01"
+  },
+  "pinData": {},
+  "tags": []
+}

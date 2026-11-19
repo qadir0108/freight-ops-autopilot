@@ -1,0 +1,1924 @@
+{
+  "id": "FOAIntakeRouter01",
+  "name": "Freight Ops Autopilot: 1 Intake & AI Router",
+  "active": false,
+  "versionId": "7aeee080-2308-5f27-a33e-62f9fe036755",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Freight Ops Autopilot: Intake & AI Router\nEvery customer message (Gmail inbox or portal/EDI webhook) is normalised, de-duplicated, logged, scored for sentiment and classified by Claude into one of six intents. Each intent has its own lane: deterministic code where money or safety is involved, AI where language is, and a human approval in Slack before anything risky is sent or booked.",
+        "width": 760,
+        "height": 230
+      },
+      "id": "3891aab7-389b-5ad8-b224-94c226239cb0",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -560
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "is:unread -from:me",
+          "labelIds": []
+        },
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "id": "7ae02870-4802-5908-b71c-9c743d52bd54",
+      "name": "Gmail: customer inbox",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "freight-ops/intake",
+        "responseMode": "onReceived",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "id": "346fddd6-f5de-54b8-ab97-8b8c3c17a104",
+      "name": "Webhook: portal / EDI",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        260
+      ],
+      "webhookId": "efe64b69-b733-53c0-819e-f838cf7138a3"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2fb48569-6634-503f-ac15-66eede3394bd",
+              "name": "channel",
+              "value": "email",
+              "type": "string"
+            },
+            {
+              "id": "0cb40df0-ce26-517a-a9c9-795cddcd1063",
+              "name": "message_id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "a5218a88-1950-52a1-9811-bb7ce1702749",
+              "name": "thread_id",
+              "value": "={{ $json.threadId }}",
+              "type": "string"
+            },
+            {
+              "id": "81462279-3c5a-5434-a7e3-2377cfe15065",
+              "name": "sender",
+              "value": "={{ $json.from?.value?.[0]?.address }}",
+              "type": "string"
+            },
+            {
+              "id": "72d2d615-9d8e-53ac-8f65-7691494c2eac",
+              "name": "subject",
+              "value": "={{ $json.subject || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "9a6df5a5-63ad-50fe-9dbf-6a563c77ba32",
+              "name": "body",
+              "value": "={{ $json.text || $json.snippet || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "427f6f14-5fad-527a-a926-22419f3a869a",
+              "name": "has_attachments",
+              "value": "={{ Object.keys($binary || {}).length > 0 }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "b0dc7f9a-ecac-54c6-acf7-b3274e9e6815",
+      "name": "Normalise email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "310a6c4e-b2ed-5a69-8522-27874a2018a1",
+              "name": "channel",
+              "value": "portal",
+              "type": "string"
+            },
+            {
+              "id": "cd1cf68a-0004-5d18-89b2-3aca28227022",
+              "name": "message_id",
+              "value": "={{ $json.body.reference }}",
+              "type": "string"
+            },
+            {
+              "id": "64bfea56-e0d6-5ffd-922c-a354e2eae75f",
+              "name": "thread_id",
+              "value": "={{ $json.body.reference }}",
+              "type": "string"
+            },
+            {
+              "id": "0565fb3d-56e4-51e7-8817-bc0f8acaa85f",
+              "name": "sender",
+              "value": "={{ $json.body.customer_email }}",
+              "type": "string"
+            },
+            {
+              "id": "40d0c04e-c246-53c8-8067-45bc0d908596",
+              "name": "subject",
+              "value": "={{ $json.body.subject || 'Portal request' }}",
+              "type": "string"
+            },
+            {
+              "id": "921069fc-c49d-5335-9656-d550363a2214",
+              "name": "body",
+              "value": "={{ $json.body.message }}",
+              "type": "string"
+            },
+            {
+              "id": "03163ad1-5355-5fd2-b587-a8bf768f0ec0",
+              "name": "has_attachments",
+              "value": "={{ ($json.body.documents || []).length > 0 }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "0e4a4c48-804e-59db-8523-2c6b64ee16af",
+      "name": "Normalise portal",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        260
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "ced7df9c-3b17-5920-8570-bd22e9c0643e",
+      "name": "Merge channels",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        480,
+        130
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Stable hash per message so retries and double polls never create two jobs.\nconst crypto = require('crypto');\nconst seen = $getWorkflowStaticData('global');\nseen.hashes = seen.hashes || {};\nconst out = [];\nfor (const item of $input.all()) {\n  const j = item.json;\n  const hash = crypto.createHash('sha256').update(`${j.channel}|${j.sender}|${j.subject}|${j.body}`).digest('hex');\n  if (seen.hashes[hash]) continue;            // duplicate: drop\n  seen.hashes[hash] = Date.now();\n  out.push({ json: { ...j, message_hash: hash, received_at: new Date().toISOString() }, binary: item.binary });\n}\n// keep 7 days of hashes\nfor (const [h, t] of Object.entries(seen.hashes)) if (Date.now() - t > 7 * 864e5) delete seen.hashes[h];\nreturn out;"
+      },
+      "id": "770faa2f-d972-530b-b59e-a2b7ea866321",
+      "name": "Fingerprint + dedupe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        130
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO ops_audit (message_hash, channel, sender, stage, intent, detail, created_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())",
+        "options": {
+          "queryReplacement": "={{ [$json.message_hash, $json.channel, $json.sender, 'received', $json.intent || null, JSON.stringify($json.audit || {})] }}"
+        }
+      },
+      "id": "0e2fb701-2f31-503d-9823-a9297de05dba",
+      "name": "Audit: received",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        920,
+        130
+      ]
+    },
+    {
+      "parameters": {
+        "inputText": "={{ $('Fingerprint + dedupe').item.json.subject }}\n\n{{ $('Fingerprint + dedupe').item.json.body }}",
+        "options": {
+          "categories": "Positive, Neutral, Negative",
+          "includeDetailedResults": true
+        }
+      },
+      "id": "1c915b14-4165-5347-967b-111afd1c8d1b",
+      "name": "Sentiment",
+      "type": "@n8n/n8n-nodes-langchain.sentimentAnalysis",
+      "typeVersion": 1.1,
+      "position": [
+        1140,
+        130
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-haiku-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "23f4f8a2-f34d-5132-b321-72894c595591",
+      "name": "Claude Haiku (sentiment)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1140,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ae7609d3-8aa5-54f4-a286-4a7d6e3665f2",
+              "name": "sentiment",
+              "value": "={{ $json.sentimentAnalysis?.category || 'Neutral' }}",
+              "type": "string"
+            },
+            {
+              "id": "3e0f544e-713d-5571-a51a-9c8ff5f89216",
+              "name": "sentiment_strength",
+              "value": "={{ $json.sentimentAnalysis?.strength ?? 0.5 }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "95025963-bdc7-565e-9e67-9489256060c5",
+      "name": "Attach sentiment",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1380,
+        130
+      ]
+    },
+    {
+      "parameters": {
+        "inputText": "=Subject: {{ $('Fingerprint + dedupe').item.json.subject }}\n\n{{ $('Fingerprint + dedupe').item.json.body }}",
+        "categories": {
+          "categories": [
+            {
+              "category": "booking",
+              "description": "A request to collect, move or deliver freight, or a change to one"
+            },
+            {
+              "category": "tracking",
+              "description": "Where is my freight, ETA, delivery status, proof of delivery request"
+            },
+            {
+              "category": "invoice_dispute",
+              "description": "Questions or disagreement about a charge, invoice, rate or credit"
+            },
+            {
+              "category": "documents",
+              "description": "Sends a POD, bill of lading, DG declaration, customs or other document"
+            },
+            {
+              "category": "complaint",
+              "description": "Damage, delay, poor service or any complaint"
+            },
+            {
+              "category": "other",
+              "description": "Anything else: marketing, sales enquiries, spam"
+            }
+          ]
+        },
+        "options": {
+          "fallback": "other",
+          "enableAutoFixing": true,
+          "systemPromptTemplate": "You route messages for an Australian road carrier's operations inbox. Choose the single best category. If a message is both a complaint and a tracking question, choose complaint."
+        }
+      },
+      "id": "bfdbe6a0-3741-52a7-9c02-2a20664ac8f7",
+      "name": "Classify intent",
+      "type": "@n8n/n8n-nodes-langchain.textClassifier",
+      "typeVersion": 1.1,
+      "position": [
+        1600,
+        130
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-haiku-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "4ef175d2-e273-5e5e-9e13-cab9872ad9fd",
+      "name": "Claude Haiku (router)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1600,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### A. Booking\nClaude extracts the booking; the Freight Inbox API validates and prices it with the rate card (no AI in the price). Clean bookings are created in the TMS; anything flagged waits for a dispatcher's approval in Slack.",
+        "width": 520,
+        "height": 170,
+        "color": 4
+      },
+      "id": "ee42d21f-5096-57bc-b470-35791b015075",
+      "name": "Lane A",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1900,
+        -1240
+      ]
+    },
+    {
+      "parameters": {
+        "text": "={{ $('Fingerprint + dedupe').item.json.body }}",
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"shipper\": \"Acme Pty Ltd\",\n  \"consignee\": \"Harbour Supplies\",\n  \"pickup_postcode\": \"3207\",\n  \"delivery_postcode\": \"2300\",\n  \"pickup_date\": \"2026-11-24\",\n  \"service\": \"standard\",\n  \"pieces\": 6,\n  \"weight_kg\": 2400,\n  \"dangerous_goods\": false,\n  \"notes\": \"\"\n}",
+        "options": {
+          "systemPromptTemplate": "Extract the freight booking. Use only what the message says; leave unknown fields empty. Convert weights to kg."
+        }
+      },
+      "id": "25177d58-0b35-5420-8917-914ce88443f9",
+      "name": "Extract booking",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        1900,
+        -980
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-opus-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "da63aacb-91b0-5432-ba77-a06fdcaf7aad",
+      "name": "Claude Opus (extraction)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1900,
+        -750
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FREIGHT_API_URL || 'http://api:8000' }}/process",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: $('Fingerprint + dedupe').item.json.sender, subject: $('Fingerprint + dedupe').item.json.subject, body: $('Fingerprint + dedupe').item.json.body }) }}"
+      },
+      "id": "e91b0ecd-6167-59ec-b3fb-ed3921c1b40b",
+      "name": "Validate + quote (Freight API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2140,
+        -980
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0056c10c-1a2d-5afe-bdb2-80a0937c8674",
+              "leftValue": "={{ $json.decision }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "auto_accept"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "46fbc843-30c1-521e-970b-450212aab760",
+      "name": "Auto-accept?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2380,
+        -980
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.TMS_API_URL || 'https://tms.example.com/api' }}/bookings",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ booking: $('Validate + quote (Freight API)').item.json.booking, quote: $('Validate + quote (Freight API)').item.json.quote, source: 'freight-ops-autopilot' }) }}"
+      },
+      "id": "67c32dc9-61e3-5055-95c2-147eb7a750e4",
+      "name": "TMS: create booking",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2860,
+        -1080
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Normalise email').item.json.message_id }}",
+        "emailType": "text",
+        "message": "={{ $('Validate + quote (Freight API)').item.json.reply_draft }}\nConsignment: {{ $json.consignment_number }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "4dec9dda-7068-5ef7-bb0a-a404571d184f",
+      "name": "Reply: booking confirmed",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3100,
+        -1080
+      ],
+      "webhookId": "b93fba67-bb85-5b1c-bd3f-d4e39f05c56b"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#dispatch",
+          "mode": "name"
+        },
+        "message": "=*Booking needs a decision* from {{ $('Fingerprint + dedupe').item.json.sender }}\n{{ $('Validate + quote (Freight API)').item.json.issues.map(i => '\u2022 ' + i).join('\\n') }}\nQuote: {{ $('Validate + quote (Freight API)').item.json.quote ? '$' + $('Validate + quote (Freight API)').item.json.quote.total : 'not priced' }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 4,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "ff13e090-a0cc-5ba2-b5b5-5b76ad498f25",
+      "name": "Dispatcher approval (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        2620,
+        -860
+      ],
+      "webhookId": "5776c042-448f-55be-bab4-7946900aba53"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b5cf3c63-d8ed-5aa9-8aed-72a013dd6577",
+              "leftValue": "={{ $json.data.approved }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7ec3fd04-a944-56ac-abbd-c226687747db",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2860,
+        -860
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Normalise email').item.json.message_id }}",
+        "emailType": "text",
+        "message": "={{ $('Validate + quote (Freight API)').item.json.reply_draft }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "3ee7ac91-50af-5887-9048-ce4c8555c049",
+      "name": "Reply: need more details",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3100,
+        -740
+      ],
+      "webhookId": "fc05b899-2484-5529-82a2-75988188fd7a"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO ops_audit (message_hash, channel, sender, stage, intent, detail, created_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())",
+        "options": {
+          "queryReplacement": "={{ [$json.message_hash, $json.channel, $json.sender, 'booking_done', $json.intent || null, JSON.stringify($json.audit || {})] }}"
+        }
+      },
+      "id": "5e835aa2-b3e2-5524-b9f1-6c1822779c78",
+      "name": "Audit: booking",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3340,
+        -980
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### B. Tracking agent\nA Claude agent with read-only tools: shipment lookup and live ETA from the TMS, and the policy knowledge base (Qdrant). Conversation memory per customer thread in Postgres.",
+        "width": 520,
+        "height": 150,
+        "color": 5
+      },
+      "id": "7aacefcf-e62d-5de8-a7f8-4aa0c0cca7fc",
+      "name": "Lane B",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1900,
+        -350
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Customer {{ $('Fingerprint + dedupe').item.json.sender }} wrote:\nSubject: {{ $('Fingerprint + dedupe').item.json.subject }}\n\n{{ $('Fingerprint + dedupe').item.json.body }}",
+        "options": {
+          "maxIterations": 6,
+          "systemMessage": "You answer freight tracking questions for an Australian road carrier.\n- Look up shipments with the tools; never invent a status, time or location.\n- Only discuss shipments that belong to the sender's account (the tools enforce this).\n- If the tools return nothing, say so and offer to have the team call back.\n- Reply as a short, friendly email. Include the consignment number and the latest event with its time (Australia/Sydney)."
+        }
+      },
+      "id": "2390280f-db6f-5d39-b6ca-b281ba0846d9",
+      "name": "Tracking agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        2140,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-opus-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "7bd1737c-cdc8-5a56-9b82-cfa3108ff07b",
+      "name": "Claude Opus (agent)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1900,
+        110
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Fingerprint + dedupe').item.json.thread_id }}",
+        "contextWindowLength": 10
+      },
+      "id": "eb768c7c-d7e0-587e-bcc4-6eaeaca773b0",
+      "name": "Memory (Postgres)",
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        2080,
+        110
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Get a shipment by consignment number or customer reference: status, legs, latest events, POD link. Returns only shipments owned by the sender.",
+        "method": "GET",
+        "url": "={{ $env.TMS_API_URL || 'https://tms.example.com/api' }}/shipments/{reference}?customer={{ encodeURIComponent($('Fingerprint + dedupe').item.json.sender) }}",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "reference",
+              "description": "Consignment number or customer reference",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "152f22eb-646e-5a26-81f8-2be5ec0fc7cd",
+      "name": "Tool: get shipment",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        2260,
+        110
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Get the live ETA for a consignment from vehicle telematics.",
+        "method": "GET",
+        "url": "={{ $env.TMS_API_URL || 'https://tms.example.com/api' }}/eta/{consignment}",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "consignment",
+              "description": "Consignment number",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "2eab1214-a3a8-52b5-9fae-1dfd8c406279",
+      "name": "Tool: live ETA",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        2440,
+        110
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolName": "policy_search",
+        "toolDescription": "Search the carrier's operations policies: cut-offs, dangerous goods, tailgate, redelivery, claims.",
+        "qdrantCollection": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ops_policies"
+        },
+        "topK": 4,
+        "options": {}
+      },
+      "id": "2540b583-4680-5eb2-9fe8-ee0614fbb5bc",
+      "name": "Tool: policy search (Qdrant)",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        2620,
+        110
+      ]
+    },
+    {
+      "parameters": {
+        "model": "text-embedding-3-small",
+        "options": {}
+      },
+      "id": "9e6c28a4-0bcd-555b-a316-df4a9a571164",
+      "name": "Embeddings (policies)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2620,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Normalise email').item.json.message_id }}",
+        "emailType": "text",
+        "message": "={{ $json.output }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "554732ce-2e68-55ed-a00d-1b6b5721dbee",
+      "name": "Reply: tracking answer",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        -120
+      ],
+      "webhookId": "22921d4e-6181-5e64-94ae-69cedfed6845"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO ops_audit (message_hash, channel, sender, stage, intent, detail, created_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())",
+        "options": {
+          "queryReplacement": "={{ [$json.message_hash, $json.channel, $json.sender, 'tracking_answered', $json.intent || null, JSON.stringify($json.audit || {})] }}"
+        }
+      },
+      "id": "5954de4c-2dc3-559b-aaa3-a3f8cc9591f8",
+      "name": "Audit: tracking",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3100,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### C. Invoice dispute\nClaude reads the dispute; code re-rates the invoice against the contract rate card. Only a real variance goes to Finance for approval; Claude drafts the explanation, a person approves it.",
+        "width": 520,
+        "height": 150,
+        "color": 6
+      },
+      "id": "4e1cc7d4-f4be-545a-8721-f9b5446719c1",
+      "name": "Lane C",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1900,
+        530
+      ]
+    },
+    {
+      "parameters": {
+        "text": "={{ $('Fingerprint + dedupe').item.json.body }}",
+        "schemaType": "fromAttributes",
+        "attributes": {
+          "attributes": [
+            {
+              "name": "invoice_number",
+              "type": "string",
+              "description": "Invoice number being disputed",
+              "required": true
+            },
+            {
+              "name": "disputed_amount",
+              "type": "number",
+              "description": "Amount the customer disputes, AUD"
+            },
+            {
+              "name": "reason",
+              "type": "string",
+              "description": "Why they dispute it, in their words"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2a21bddf-c58e-5123-8199-2e38f9617ed3",
+      "name": "Extract dispute",
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        1900,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-opus-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "8b817f2e-d69b-5f55-8b0a-81a37882292f",
+      "name": "Claude Opus (dispute)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1900,
+        990
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.TMS_API_URL || 'https://tms.example.com/api' }}/invoices/{{ $json.output.invoice_number }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "a0c2292f-ee3c-5534-a532-9542e9398553",
+      "name": "TMS: get invoice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2140,
+        760
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.TMS_API_URL || 'https://tms.example.com/api' }}/customers/{{ $json.customer_id }}/rates",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "2227e030-507d-5634-b52e-b1915cf7aad5",
+      "name": "TMS: contract rates",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2380,
+        760
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deterministic re-rating: recompute each line from the contract rate card.\nconst inv = $('TMS: get invoice').item.json;\nconst card = $('TMS: contract rates').item.json;\nlet expected = 0;\nconst lines = inv.lines.map(l => {\n  const lane = card.lanes[`${l.origin}-${l.destination}`] || card.lanes[`${l.destination}-${l.origin}`];\n  const exp = lane ? Math.max(card.minimum_charge, lane.base + lane.per_kg * l.weight_kg) : l.amount;\n  expected += exp;\n  return { ...l, expected: Math.round(exp * 100) / 100, variance: Math.round((l.amount - exp) * 100) / 100 };\n});\nexpected = Math.round(expected * (1 + card.fuel_levy_percent / 100) * 100) / 100;\nconst variance = Math.round((inv.total - expected) * 100) / 100;\nreturn [{ json: { invoice: inv.number, charged: inv.total, expected, variance, lines,\n                  over_tolerance: Math.abs(variance) > Math.max(5, inv.total * 0.01) } }];"
+      },
+      "id": "77025a40-4942-59bb-b0ec-ea91a4aba44a",
+      "name": "Re-rate invoice",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2620,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e494f42d-4e68-5fe7-acaf-ac32551e0aef",
+              "leftValue": "={{ $json.over_tolerance }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "451fa6d0-3475-59bb-926f-a16553ed9553",
+      "name": "Variance over tolerance?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2860,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write a short, polite email to the customer about invoice {{ $json.invoice }}. Charged ${{ $json.charged }}, contract rates give ${{ $json.expected }} (difference ${{ $json.variance }}). Line detail: {{ JSON.stringify($json.lines) }}. If we overcharged, say a credit note will follow once approved. Do not promise anything else."
+      },
+      "id": "afb5ebf7-4f8a-53d9-b11a-55b9dfa8311d",
+      "name": "Draft explanation",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        3100,
+        660
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-opus-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "dc0b4925-b3c9-522d-824c-29a214e35391",
+      "name": "Claude Opus (finance writer)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        3100,
+        890
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#finance",
+          "mode": "name"
+        },
+        "message": "=*Invoice dispute* {{ $('Re-rate invoice').item.json.invoice }}: charged ${{ $('Re-rate invoice').item.json.charged }}, expected ${{ $('Re-rate invoice').item.json.expected }}.\nDraft reply:\n>{{ $json.text }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 4,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "d9684830-f3ff-5f98-ba80-76e7721bc62e",
+      "name": "Finance approval (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        3340,
+        660
+      ],
+      "webhookId": "28f5eae8-8e33-5c38-8e23-05c1cafde2b4"
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Normalise email').item.json.message_id }}",
+        "emailType": "text",
+        "message": "={{ $('Draft explanation').item.json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "34948ceb-dbaf-56e6-9cf3-d365c1eb6f1e",
+      "name": "Reply: dispute outcome",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3580,
+        660
+      ],
+      "webhookId": "54496324-8a6a-5eaf-8bca-c92f446567ae"
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Normalise email').item.json.message_id }}",
+        "emailType": "text",
+        "message": "=Thanks for checking invoice {{ $json.invoice }}. We re-rated every line against your contract rates and the total of ${{ $json.charged }} is correct. Line detail is attached to this thread. Reply if you would like a call.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "59f35236-bb25-51d0-a8ed-7ae19cdfeae9",
+      "name": "Reply: invoice is correct",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3100,
+        1020
+      ],
+      "webhookId": "1e53384d-b277-58fb-8871-aae2d7b52541"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO ops_audit (message_hash, channel, sender, stage, intent, detail, created_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())",
+        "options": {
+          "queryReplacement": "={{ [$json.message_hash, $json.channel, $json.sender, 'dispute_closed', $json.intent || null, JSON.stringify($json.audit || {})] }}"
+        }
+      },
+      "id": "86041419-991d-5781-bbe9-b252990acf7d",
+      "name": "Audit: dispute",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3820,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### D. Documents\nPODs, bills of lading and DG declarations go to the document-processing sub-workflow (Claude reads PDFs and photos).",
+        "width": 520,
+        "height": 120,
+        "color": 3
+      },
+      "id": "abe25528-f7e2-5374-b4f4-5f3b8ee19dee",
+      "name": "Lane D",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1900,
+        1300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "FOADocProcessing1"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "c80fb0fd-6167-5aab-ba44-16dc31251b53",
+      "name": "Run: document processing",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1900,
+        1480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Normalise email').item.json.message_id }}",
+        "emailType": "text",
+        "message": "=Thanks, we have received and filed {{ $json.files_processed }} document(s) against consignment {{ $json.consignment || 'your shipment' }}.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "b615451e-ac0f-51b8-92e7-35a44c95df34",
+      "name": "Reply: documents received",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2140,
+        1480
+      ],
+      "webhookId": "fc85781a-baed-5756-9046-d8387cb896f2"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO ops_audit (message_hash, channel, sender, stage, intent, detail, created_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())",
+        "options": {
+          "queryReplacement": "={{ [$json.message_hash, $json.channel, $json.sender, 'documents_filed', $json.intent || null, JSON.stringify($json.audit || {})] }}"
+        }
+      },
+      "id": "38109c95-9c75-57f0-b886-790eecf809bb",
+      "name": "Audit: documents",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2380,
+        1480
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### E. Complaint\nPriority from sentiment, customer tier and keywords; a ticket is opened, Ops is paged in Slack and the customer gets an acknowledgement with the ticket number.",
+        "width": 520,
+        "height": 140,
+        "color": 2
+      },
+      "id": "0fd3ce6d-922f-5436-ae01-3e99109622a0",
+      "name": "Lane E",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1900,
+        1710
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.TMS_API_URL || 'https://tms.example.com/api' }}/customers/by-email/{{ encodeURIComponent($('Fingerprint + dedupe').item.json.sender) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "44dcaa5a-9d0b-52cf-8bb0-2fb7e929b8be",
+      "name": "CRM: customer tier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1900,
+        1900
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = $('Attach sentiment').item.json;\nconst tier = $json.tier || 'standard';\nlet score = msg.sentiment === 'Negative' ? 40 + 40 * (msg.sentiment_strength || 0.5) : 20;\nif (tier === 'key_account') score += 25;\nif (/damage|injur|missing|legal|lawyer|media/i.test(msg.body)) score += 30;\nconst priority = score >= 80 ? 'P1' : score >= 55 ? 'P2' : 'P3';\nreturn [{ json: { ...msg, tier, score: Math.round(score), priority } }];"
+      },
+      "id": "195245eb-cc38-5e33-8351-62504c00c190",
+      "name": "Score priority",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2140,
+        1900
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.HELPDESK_API_URL || 'https://helpdesk.example.com/api' }}/tickets",
+        "options": {
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ subject: $json.subject, requester: $json.sender, priority: $json.priority, description: $json.body, tags: ['freight-ops-autopilot'] }) }}"
+      },
+      "id": "6b0cfe45-da7b-5551-abcf-5593ec67b6e2",
+      "name": "Helpdesk: create ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2380,
+        1900
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#ops-escalations",
+          "mode": "name"
+        },
+        "text": "=:rotating_light: *{{ $('Score priority').item.json.priority }} complaint* ({{ $('Score priority').item.json.tier }}) from {{ $('Score priority').item.json.sender }}\n*{{ $('Score priority').item.json.subject }}*\nTicket {{ $json.id }}",
+        "otherOptions": {}
+      },
+      "id": "29385c4c-668e-575d-ba59-3526af9a95c5",
+      "name": "Slack: #ops-escalations",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        2620,
+        1900
+      ],
+      "webhookId": "221e6562-3c16-5894-9335-7523779db0bb"
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Normalise email').item.json.message_id }}",
+        "emailType": "text",
+        "message": "=We're sorry about this. A team member has your case (ticket {{ $('Helpdesk: create ticket').item.json.id }}) and will contact you {{ $('Score priority').item.json.priority === 'P1' ? 'within 1 hour' : 'today' }}.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "f64f9d84-ad99-5386-b0e1-a4ce8a4c5959",
+      "name": "Reply: complaint acknowledged",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        1900
+      ],
+      "webhookId": "8c0911ef-52e4-5900-91a5-5242b23303e4"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO ops_audit (message_hash, channel, sender, stage, intent, detail, created_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())",
+        "options": {
+          "queryReplacement": "={{ [$json.message_hash, $json.channel, $json.sender, 'complaint_escalated', $json.intent || null, JSON.stringify($json.audit || {})] }}"
+        }
+      },
+      "id": "358330fb-642e-5267-b109-d9754404b115",
+      "name": "Audit: complaint",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3100,
+        1900
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#ops-inbox",
+          "mode": "name"
+        },
+        "text": "=:inbox_tray: Unrouted message from {{ $('Fingerprint + dedupe').item.json.sender }}: *{{ $('Fingerprint + dedupe').item.json.subject }}*",
+        "otherOptions": {}
+      },
+      "id": "bda30a4f-d8b7-53f5-8e0e-c481b87e3a94",
+      "name": "Slack: #ops-inbox (unrouted)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1900,
+        2250
+      ],
+      "webhookId": "04446be0-3267-54b1-af5a-4cae396ab4c9"
+    }
+  ],
+  "connections": {
+    "Claude Haiku (sentiment)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Sentiment",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Haiku (router)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Classify intent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail: customer inbox": {
+      "main": [
+        [
+          {
+            "node": "Normalise email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: portal / EDI": {
+      "main": [
+        [
+          {
+            "node": "Normalise portal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise email": {
+      "main": [
+        [
+          {
+            "node": "Merge channels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise portal": {
+      "main": [
+        [
+          {
+            "node": "Merge channels",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge channels": {
+      "main": [
+        [
+          {
+            "node": "Fingerprint + dedupe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fingerprint + dedupe": {
+      "main": [
+        [
+          {
+            "node": "Audit: received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit: received": {
+      "main": [
+        [
+          {
+            "node": "Sentiment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sentiment": {
+      "main": [
+        [
+          {
+            "node": "Attach sentiment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Attach sentiment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Attach sentiment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach sentiment": {
+      "main": [
+        [
+          {
+            "node": "Classify intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Opus (extraction)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract booking",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify intent": {
+      "main": [
+        [
+          {
+            "node": "Extract booking",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tracking agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract dispute",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Run: document processing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CRM: customer tier",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack: #ops-inbox (unrouted)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract booking": {
+      "main": [
+        [
+          {
+            "node": "Validate + quote (Freight API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate + quote (Freight API)": {
+      "main": [
+        [
+          {
+            "node": "Auto-accept?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auto-accept?": {
+      "main": [
+        [
+          {
+            "node": "TMS: create booking",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dispatcher approval (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dispatcher approval (Slack)": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "TMS: create booking",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: need more details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TMS: create booking": {
+      "main": [
+        [
+          {
+            "node": "Reply: booking confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: booking confirmed": {
+      "main": [
+        [
+          {
+            "node": "Audit: booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: need more details": {
+      "main": [
+        [
+          {
+            "node": "Audit: booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Opus (agent)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Tracking agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory (Postgres)": {
+      "ai_memory": [
+        [
+          {
+            "node": "Tracking agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tool: get shipment": {
+      "ai_tool": [
+        [
+          {
+            "node": "Tracking agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tool: live ETA": {
+      "ai_tool": [
+        [
+          {
+            "node": "Tracking agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tool: policy search (Qdrant)": {
+      "ai_tool": [
+        [
+          {
+            "node": "Tracking agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings (policies)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Tool: policy search (Qdrant)",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tracking agent": {
+      "main": [
+        [
+          {
+            "node": "Reply: tracking answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: tracking answer": {
+      "main": [
+        [
+          {
+            "node": "Audit: tracking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Opus (dispute)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract dispute",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Opus (finance writer)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Draft explanation",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract dispute": {
+      "main": [
+        [
+          {
+            "node": "TMS: get invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TMS: get invoice": {
+      "main": [
+        [
+          {
+            "node": "TMS: contract rates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TMS: contract rates": {
+      "main": [
+        [
+          {
+            "node": "Re-rate invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Re-rate invoice": {
+      "main": [
+        [
+          {
+            "node": "Variance over tolerance?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Variance over tolerance?": {
+      "main": [
+        [
+          {
+            "node": "Draft explanation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply: invoice is correct",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft explanation": {
+      "main": [
+        [
+          {
+            "node": "Finance approval (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finance approval (Slack)": {
+      "main": [
+        [
+          {
+            "node": "Reply: dispute outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: dispute outcome": {
+      "main": [
+        [
+          {
+            "node": "Audit: dispute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: invoice is correct": {
+      "main": [
+        [
+          {
+            "node": "Audit: dispute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run: document processing": {
+      "main": [
+        [
+          {
+            "node": "Reply: documents received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: documents received": {
+      "main": [
+        [
+          {
+            "node": "Audit: documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM: customer tier": {
+      "main": [
+        [
+          {
+            "node": "Score priority",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score priority": {
+      "main": [
+        [
+          {
+            "node": "Helpdesk: create ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Helpdesk: create ticket": {
+      "main": [
+        [
+          {
+            "node": "Slack: #ops-escalations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: #ops-escalations": {
+      "main": [
+        [
+          {
+            "node": "Reply: complaint acknowledged",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply: complaint acknowledged": {
+      "main": [
+        [
+          {
+            "node": "Audit: complaint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "FOAErrorHandler01"
+  },
+  "pinData": {},
+  "tags": []
+}

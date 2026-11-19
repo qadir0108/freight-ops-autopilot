@@ -1,0 +1,321 @@
+{
+  "id": "FOADailyBriefing1",
+  "name": "Freight Ops Autopilot: 4 Daily Ops Briefing",
+  "active": false,
+  "versionId": "cd39d349-6245-554f-982e-00b8818bc8aa",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily ops briefing\n06:00 every weekday: today's jobs, at-risk deliveries and yesterday's inbox numbers, summarised by Claude into a 10-line briefing for #ops-daily and the operations manager.",
+        "width": 620,
+        "height": 170
+      },
+      "id": "12d3d20c-7e68-5fa6-a53d-86f5315d090e",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "d6150c56-aaaa-5822-bdd5-dc0d92d232d7",
+      "name": "Weekdays 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.TMS_API_URL || 'https://tms.example.com/api' }}/jobs",
+        "options": {
+          "timeout": 20000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "date",
+              "value": "={{ $today.toISODate() }}"
+            }
+          ]
+        }
+      },
+      "id": "9d2cf92e-4b9e-5cbb-9077-247d8017bda4",
+      "name": "TMS: today's jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        240,
+        -160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.TMS_API_URL || 'https://tms.example.com/api' }}/deliveries/at-risk",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "5e2d9039-7b26-5e7d-8772-2bc68b1eb3c8",
+      "name": "TMS: at-risk deliveries",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        240,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT intent, stage, count(*) AS n FROM ops_audit WHERE created_at >= current_date - 1 AND created_at < current_date GROUP BY 1, 2 ORDER BY 1, 2",
+        "options": {}
+      },
+      "id": "5f3127b1-3e2f-5d56-91aa-127215630141",
+      "name": "Inbox stats (yesterday)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "id": "0c788230-6952-51ae-ac94-3104c44a28d5",
+      "name": "Combine",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        500,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "data",
+        "options": {}
+      },
+      "id": "67b1fa3f-c910-5711-8ce6-c99bb719fa64",
+      "name": "Bundle data",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write today's operations briefing for an Australian road carrier in at most 10 short lines: jobs by depot, deliveries at risk with the reason, yesterday's inbox (bookings auto-accepted vs reviewed, disputes, complaints) and one recommended action. Facts only from this data:\n{{ JSON.stringify($json.data) }}"
+      },
+      "id": "2c7862a6-fc5d-5197-91c3-eee4076430ac",
+      "name": "Write briefing",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        940,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-opus-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 4096
+        }
+      },
+      "id": "6da8e8df-2582-5fa2-abb0-2fe89cf45631",
+      "name": "Claude Opus (briefing)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        940,
+        230
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#ops-daily",
+          "mode": "name"
+        },
+        "text": "=:sunrise: *Ops briefing {{ $today.toFormat('ccc d LLL') }}*\n{{ $json.text }}",
+        "otherOptions": {}
+      },
+      "id": "4de6d398-69df-5cea-9ba5-1f23db80fe12",
+      "name": "Slack: #ops-daily",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1180,
+        -100
+      ],
+      "webhookId": "a564f6a7-4b50-5d1b-be46-799712e37cad"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $env.OPS_MANAGER_EMAIL }}",
+        "subject": "=Ops briefing {{ $today.toFormat('ccc d LLL') }}",
+        "emailType": "text",
+        "message": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "8341a7db-7725-5e9e-a94c-12207c21dd9f",
+      "name": "Email: ops manager",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1180,
+        100
+      ],
+      "webhookId": "5decbb40-1734-5593-826f-7dff15be71e5"
+    }
+  ],
+  "connections": {
+    "Claude Opus (briefing)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write briefing",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekdays 06:00": {
+      "main": [
+        [
+          {
+            "node": "TMS: today's jobs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "TMS: at-risk deliveries",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Inbox stats (yesterday)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TMS: today's jobs": {
+      "main": [
+        [
+          {
+            "node": "Combine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TMS: at-risk deliveries": {
+      "main": [
+        [
+          {
+            "node": "Combine",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Inbox stats (yesterday)": {
+      "main": [
+        [
+          {
+            "node": "Combine",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Combine": {
+      "main": [
+        [
+          {
+            "node": "Bundle data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bundle data": {
+      "main": [
+        [
+          {
+            "node": "Write briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write briefing": {
+      "main": [
+        [
+          {
+            "node": "Slack: #ops-daily",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Email: ops manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "FOAErrorHandler01"
+  },
+  "pinData": {},
+  "tags": []
+}

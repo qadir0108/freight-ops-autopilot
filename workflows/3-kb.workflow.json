@@ -1,0 +1,305 @@
+{
+  "id": "FOAKnowledgeBase1",
+  "name": "Freight Ops Autopilot: 3 Knowledge Base (RAG) Ingestion",
+  "active": false,
+  "versionId": "058e3eb2-8760-517a-b189-d7d59d844f91",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Knowledge base ingestion (RAG)\nNightly: finds policy documents changed in the Ops Policies Drive folder, loads, splits and embeds them into the Qdrant collection the tracking agent searches. Unchanged files are skipped.",
+        "width": 640,
+        "height": 180
+      },
+      "id": "5756004d-5cba-557e-bfd7-0237055e602f",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 1 * * *"
+            }
+          ]
+        }
+      },
+      "id": "4c0a6f4d-e498-50be-b7eb-c082a99fcf23",
+      "name": "Nightly 01:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "='{{ $env.POLICY_FOLDER_ID }}' in parents and modifiedTime > '{{ $now.minus({days: 1}).toISO() }}' and trashed = false",
+        "returnAll": true,
+        "filter": {},
+        "options": {
+          "fields": [
+            "id",
+            "name",
+            "mimeType",
+            "modifiedTime"
+          ]
+        }
+      },
+      "id": "c9109d4d-885a-5e3a-90c9-18f4eca8f9de",
+      "name": "Drive: changed policy docs",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "54de2602-480c-53c3-916e-87c8390ae60d",
+      "name": "One file at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "docsToFormat": "text/plain"
+            }
+          }
+        }
+      },
+      "id": "ece7a7f3-e33f-566d-8e60-1717a0e4f4c8",
+      "name": "Drive: download",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        680,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ops_policies"
+        },
+        "options": {}
+      },
+      "id": "a11ba719-eec7-5d29-9dd7-70fd15c330fa",
+      "name": "Qdrant: upsert chunks",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        920,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "source",
+                "value": "={{ $('One file at a time').item.json.name }}"
+              },
+              {
+                "name": "modified",
+                "value": "={{ $('One file at a time').item.json.modifiedTime }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "8426ce8f-135f-5463-bda2-350161cc9586",
+      "name": "Load document",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        920,
+        330
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 1200,
+        "chunkOverlap": 150,
+        "options": {}
+      },
+      "id": "913fa760-cb2b-5431-8766-e69a8b175afa",
+      "name": "Split text",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        920,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "model": "text-embedding-3-small",
+        "options": {}
+      },
+      "id": "910314ba-3d1b-59e0-a847-edc277b9e355",
+      "name": "Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        330
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#automation",
+          "mode": "name"
+        },
+        "text": "=:books: Knowledge base refreshed: {{ $('Drive: changed policy docs').all().length }} policy file(s) re-indexed.",
+        "otherOptions": {}
+      },
+      "id": "270d8ff5-5f80-5329-99c6-d56469926db5",
+      "name": "Slack: KB updated",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        680,
+        -160
+      ],
+      "webhookId": "5f7e0282-99f0-5aba-a1ad-a2fafd1bfcaa"
+    }
+  ],
+  "connections": {
+    "Load document": {
+      "ai_document": [
+        [
+          {
+            "node": "Qdrant: upsert chunks",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split text": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Load document",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant: upsert chunks",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nightly 01:00": {
+      "main": [
+        [
+          {
+            "node": "Drive: changed policy docs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive: changed policy docs": {
+      "main": [
+        [
+          {
+            "node": "One file at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One file at a time": {
+      "main": [
+        [
+          {
+            "node": "Slack: KB updated",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Drive: download",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drive: download": {
+      "main": [
+        [
+          {
+            "node": "Qdrant: upsert chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant: upsert chunks": {
+      "main": [
+        [
+          {
+            "node": "One file at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "FOAErrorHandler01"
+  },
+  "pinData": {},
+  "tags": []
+}

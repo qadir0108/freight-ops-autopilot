@@ -1,0 +1,119 @@
+{
+  "id": "FOAErrorHandler01",
+  "name": "Freight Ops Autopilot: 5 Error Handler",
+  "active": false,
+  "versionId": "f2b90173-bf99-511b-9981-2de59a5d5409",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Error handler\nSet as the error workflow of the other four. Any failed execution is logged and posted to #automation-alerts with a link to the execution.",
+        "width": 560,
+        "height": 150
+      },
+      "id": "23bf8929-5d82-5499-858c-cd2aa7e878b5",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d4b529ad-747f-54c5-a418-076881ee20da",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $json;\nreturn [{ json: {\n  workflow: e.workflow?.name, node: e.execution?.lastNodeExecuted,\n  message: (e.execution?.error?.message || 'Unknown error').slice(0, 500),\n  url: e.execution?.url, at: new Date().toISOString(),\n  message_hash: e.execution?.id, channel: 'system', sender: 'n8n', audit: { error: e.execution?.error?.message } } }];"
+      },
+      "id": "840858a6-a348-5ee3-8aed-500fa4e9431e",
+      "name": "Format alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#automation-alerts",
+          "mode": "name"
+        },
+        "text": "=:x: *{{ $json.workflow }}* failed at *{{ $json.node }}*\n{{ $json.message }}\n<{{ $json.url }}|Open execution>",
+        "otherOptions": {}
+      },
+      "id": "9283d5bd-54a6-5a50-b512-440c0860f32a",
+      "name": "Slack: #automation-alerts",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        480,
+        -100
+      ],
+      "webhookId": "30e975c4-44c5-5b75-b0f4-c2ce31f48f15"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO ops_audit (message_hash, channel, sender, stage, intent, detail, created_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())",
+        "options": {
+          "queryReplacement": "={{ [$json.message_hash, $json.channel, $json.sender, 'error', $json.intent || null, JSON.stringify($json.audit || {})] }}"
+        }
+      },
+      "id": "422617be-c1e7-5417-a6ac-4a5a54f921fd",
+      "name": "Audit: error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Format alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format alert": {
+      "main": [
+        [
+          {
+            "node": "Slack: #automation-alerts",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Audit: error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "tags": []
+}
