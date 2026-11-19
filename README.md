@@ -2,7 +2,7 @@
 
 A multi-agent **n8n** system that reads every customer message to a road carrier's operations team, works out what it is, and handles it end to end, with fail-closed human approval gates on every customer reply, write and payment until each lane earns autonomy.
 
-**5 workflows · 122 nodes · Azure SQL + Azure (Transynq) · 6 intent lanes · 7 fail-closed human approval gates · kill switch, PII redaction, prompt-injection quarantine, full audit.** Full solution design: [docs/Freight-Ops-Autopilot-Design.pdf](docs/Freight-Ops-Autopilot-Design.pdf).
+**5 workflows · 122 nodes · Azure SQL + Azure (Transynq) · 6 intent lanes · 7 fail-closed human approval gates · kill switch, PII redaction, prompt-injection quarantine, full audit.** Full solution design: [docs/Transportation-Flows-Design.pdf](docs/Transportation-Flows-Design.pdf).
 
 ![Router overview](docs/images/01-router-overview.png)
 
@@ -26,7 +26,7 @@ A multi-agent **n8n** system that reads every customer message to a road carrier
 ## Repository
 ```
 workflows/   5 importable n8n workflows (generated)
-tools/       build_workflows.py (generates the workflows), build_doc.py (design document)
+tools/       build_workflows.py (generates the workflows), build_transport_doc.py (Transynq logistics design document), azure_layer.py (Azure data layer)
 docs/        design PDF + HTML, n8n editor screenshots
 ```
 
@@ -39,8 +39,7 @@ Add credentials (Gmail OAuth2, Slack, Anthropic, Azure SQL (Microsoft SQL), Azur
 
 Rebuild the PDF:
 ```bash
-python tools/build_doc.py
-chrome --headless --no-pdf-header-footer --print-to-pdf=docs/Freight-Ops-Autopilot-Design.pdf docs/Freight-Ops-Autopilot-Design.html
+python tools/build_transport_doc.py   # diagrams + docs/Transportation-Flows-Design.pdf via headless Chrome
 ```
 
 **Status:** all five workflows import into n8n 1.123 and render; only nodes that need credentials are flagged. Endpoints, company names and rates are illustrative. Not run against live systems.
