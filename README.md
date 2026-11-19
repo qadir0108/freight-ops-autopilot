@@ -1,16 +1,16 @@
 # Freight Ops Autopilot
 
-A multi-agent **n8n** system that reads every customer message to a road carrier's operations team, works out what it is, and handles it end to end, with a person approving anything that costs money or carries risk.
+A multi-agent **n8n** system that reads every customer message to a road carrier's operations team, works out what it is, and handles it end to end, with fail-closed human approval gates on every customer reply, write and payment until each lane earns autonomy.
 
-**5 workflows · 93 nodes · 26 AI nodes · 6 intent lanes · 3 human-approval points.** Full solution design: [docs/Freight-Ops-Autopilot-Design.pdf](docs/Freight-Ops-Autopilot-Design.pdf).
+**5 workflows · 119 nodes · 6 intent lanes · 7 fail-closed human approval gates · kill switch, PII redaction, prompt-injection quarantine, full audit.** Full solution design: [docs/Freight-Ops-Autopilot-Design.pdf](docs/Freight-Ops-Autopilot-Design.pdf).
 
 ![Router overview](docs/images/01-router-overview.png)
 
 | # | Workflow | Trigger | What it does |
 |---|---|---|---|
-| 1 | Intake & AI Router (53 nodes) | Gmail + portal webhook | Normalise, dedupe, audit, sentiment (Claude Haiku), classify (Claude Haiku) into 6 lanes: **booking** (Claude extraction → Python rate-card quote → TMS, Slack approval on exceptions), **tracking** (Claude agent with TMS tools, Qdrant RAG and Postgres memory), **invoice dispute** (code re-rates the invoice; Claude drafts; Finance approves in Slack), **documents**, **complaint** (priority score → ticket → Slack), **other** |
-| 2 | Document Processing (17) | Called by router | PDFs → text, photos → Claude vision → structured POD/BOL/DG record → TMS cross-check → Drive + TMS, or #pod-review |
-| 3 | Knowledge Base ingestion (9) | Nightly | Changed policy docs in Drive → chunks → embeddings → Qdrant |
+| 1 | Intake & AI Router (71 nodes) | Gmail + portal webhook | Normalise, dedupe, audit, sentiment (Claude Haiku), classify (Claude Haiku) into 6 lanes: **booking** (Claude extraction → Python rate-card quote → TMS, Slack approval on exceptions), **tracking** (Claude agent with TMS tools, Qdrant RAG and Postgres memory), **invoice dispute** (code re-rates the invoice; Claude drafts; Finance approves in Slack), **documents**, **complaint** (priority score → ticket → Slack), **other** |
+| 2 | Document Processing (20) | Called by router | PDFs → text, photos → Claude vision → structured POD/BOL/DG record → TMS cross-check → Drive + TMS, or #pod-review |
+| 3 | Knowledge Base ingestion (14) | Nightly | Changed policy docs in Drive → chunks → embeddings → Qdrant |
 | 4 | Daily Ops Briefing (10) | Weekdays 06:00 | TMS jobs + at-risk deliveries + audit stats → Claude summary → Slack + email |
 | 5 | Error Handler (4) | Any failure | Slack alert with execution link + audit row |
 

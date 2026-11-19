@@ -317,5 +317,9 @@
     "errorWorkflow": "FOAErrorHandler01"
   },
   "pinData": {},
-  "tags": []
+  "tags": [
+    {
+      "name": "Freight Ops Autopilot"
+    }
+  ]
 }

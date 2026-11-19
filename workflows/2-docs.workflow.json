@@ -293,7 +293,7 @@
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
       "position": [
-        2100,
+        2800,
         -120
       ]
     },
@@ -313,7 +313,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        2340,
+        3040,
         -120
       ],
       "retryOnFail": true,
@@ -336,7 +336,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        2100,
+        2800,
         140
       ],
       "webhookId": "ba09159a-cd4e-5ce9-b32c-7144216330a7"
@@ -352,7 +352,7 @@
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        2580,
+        3280,
         0
       ]
     },
@@ -382,8 +382,111 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2800,
+        3500,
         0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0eef7e24-9411-554d-b3af-e4443543825c",
+              "leftValue": "={{ $env.AUTONOMY_DOCS === 'auto' }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c75fb931-7887-565c-babc-be9082cb067d",
+      "name": "Docs autonomy = auto?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2100,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#pod-review",
+          "mode": "name"
+        },
+        "message": "=File {{ $json.document_type }} for consignment {{ $json.consignment }} (received by {{ $json.received_by }}, confidence {{ $json.confidence }})?",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 4,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "00642b45-1b6f-5149-9b4f-8ef35af237d8",
+      "name": "Gate: confirm filing",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        2330,
+        -300
+      ],
+      "webhookId": "881d980a-4678-5d93-92aa-ad707c4c9cff"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5902ece7-2a42-5aad-b9c7-3d312dded85e",
+              "leftValue": "={{ $json.data?.approved === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2ea5c53b-eae9-5072-8a8a-540d792ab2f5",
+      "name": "Gate: confirm filing: approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2560,
+        -300
       ]
     }
   ],
@@ -516,7 +619,7 @@
       "main": [
         [
           {
-            "node": "Drive: file document",
+            "node": "Docs autonomy = auto?",
             "type": "main",
             "index": 0
           }
@@ -573,6 +676,53 @@
           }
         ]
       ]
+    },
+    "Gate: confirm filing": {
+      "main": [
+        [
+          {
+            "node": "Gate: confirm filing: approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Docs autonomy = auto?": {
+      "main": [
+        [
+          {
+            "node": "Drive: file document",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gate: confirm filing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate: confirm filing: approved?": {
+      "main": [
+        [
+          {
+            "node": "Drive: file document",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack: #pod-review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
@@ -580,5 +730,9 @@
     "errorWorkflow": "FOAErrorHandler01"
   },
   "pinData": {},
-  "tags": []
+  "tags": [
+    {
+      "name": "Freight Ops Autopilot"
+    }
+  ]
 }

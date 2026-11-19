@@ -115,5 +115,9 @@
     "executionOrder": "v1"
   },
   "pinData": {},
-  "tags": []
+  "tags": [
+    {
+      "name": "Freight Ops Autopilot"
+    }
+  ]
 }

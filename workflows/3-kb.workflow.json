@@ -73,7 +73,7 @@
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        440,
+        1320,
         0
       ]
     },
@@ -98,7 +98,7 @@
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
       "position": [
-        680,
+        1560,
         100
       ]
     },
@@ -117,7 +117,7 @@
       "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
       "typeVersion": 1.3,
       "position": [
-        920,
+        1800,
         100
       ]
     },
@@ -144,7 +144,7 @@
       "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
       "typeVersion": 1.1,
       "position": [
-        920,
+        1800,
         330
       ]
     },
@@ -159,7 +159,7 @@
       "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
       "typeVersion": 1,
       "position": [
-        920,
+        1800,
         520
       ]
     },
@@ -173,7 +173,7 @@
       "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
       "typeVersion": 1.2,
       "position": [
-        1120,
+        2000,
         330
       ]
     },
@@ -193,10 +193,135 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        680,
+        1560,
         -160
       ],
       "webhookId": "5f7e0282-99f0-5aba-a1ad-a2fafd1bfcaa"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateIndividualFields",
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "name"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b78c44f0-5612-54e2-8642-d3cd111817e6",
+      "name": "List for approval",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#ops-policy",
+          "mode": "name"
+        },
+        "message": "=These policy documents changed and will be used by the customer-facing agent:\n{{ $json.name.map(n => '\u2022 ' + n).join('\\n') }}\nApprove re-indexing?",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Approve",
+            "disapproveLabel": "Reject"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 12,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "a3b6d562-b070-521a-9b7d-7b93287edb05",
+      "name": "Gate: approve policy changes",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        640,
+        0
+      ],
+      "webhookId": "648f01e3-4e13-53ab-98f4-c3d44ce75f8b"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3ef84c91-b92b-5b8a-bf7e-0da60e87bd4b",
+              "leftValue": "={{ $json.data?.approved === true }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2b0fbc44-4207-5742-b5a7-b0b919873cd3",
+      "name": "Gate: approve policy changes: approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        870,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#ops-policy",
+          "mode": "name"
+        },
+        "text": "=:no_entry: Policy re-index not approved; the agent keeps yesterday's knowledge base.",
+        "otherOptions": {}
+      },
+      "id": "5a970cc5-a63c-5289-81d3-23aa03c27912",
+      "name": "Slack: re-index skipped",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        900,
+        -200
+      ],
+      "webhookId": "c4910707-e22d-5089-bb42-fb25c75f316e"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $('Drive: changed policy docs').all();"
+      },
+      "id": "8beadb73-be79-5bed-91ca-b43c094855d1",
+      "name": "Files to index",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ]
     }
   ],
   "connections": {
@@ -248,7 +373,7 @@
       "main": [
         [
           {
-            "node": "One file at a time",
+            "node": "List for approval",
             "type": "main",
             "index": 0
           }
@@ -294,6 +419,57 @@
           }
         ]
       ]
+    },
+    "Gate: approve policy changes": {
+      "main": [
+        [
+          {
+            "node": "Gate: approve policy changes: approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List for approval": {
+      "main": [
+        [
+          {
+            "node": "Gate: approve policy changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate: approve policy changes: approved?": {
+      "main": [
+        [
+          {
+            "node": "Files to index",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack: re-index skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Files to index": {
+      "main": [
+        [
+          {
+            "node": "One file at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
@@ -301,5 +477,9 @@
     "errorWorkflow": "FOAErrorHandler01"
   },
   "pinData": {},
-  "tags": []
+  "tags": [
+    {
+      "name": "Freight Ops Autopilot"
+    }
+  ]
 }

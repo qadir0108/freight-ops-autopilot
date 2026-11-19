@@ -80,7 +80,7 @@ class Flow:
             "connections": self.conn,
             "settings": {"executionOrder": "v1", "errorWorkflow": WF_IDS["err"]} if self.key != "err" else {"executionOrder": "v1"},
             "pinData": {},
-            "tags": [],
+            "tags": [{"name": "Freight Ops Autopilot"}],
         }
 
 
@@ -547,9 +547,224 @@ return [{ json: {
     return f
 
 
+# ---------------------------------------------------------------- governance layer
+# Applied after the base flows are built so every control is visible in one place.
+# Defaults are fail-closed: every gate starts at "a person approves"; an AUTONOMY_*
+# variable set to "auto" lifts a gate only after the lane has proven itself in shadow mode.
+# Approval waits time out after 4 h and a timeout counts as "not approved".
+
+def unlink(f: Flow, src, dst):
+    for outs in f.conn.get(src, {}).values():
+        for out in outs:
+            out[:] = [c for c in out if c["node"] != dst]
+
+
+def pos_of(f: Flow, name):
+    return next(n["position"] for n in f.nodes if n["name"] == name)
+
+
+def autonomy(f: Flow, name, pos, var):
+    return if_node(f, name, pos, "={{ $env." + var + " === 'auto' }}", "boolean", "true")
+
+
+def gate(f: Flow, prefix, pos, channel, message, timeout_hours=4):
+    """Slack approval + IF on the answer. Returns (approval_node, if_node)."""
+    a = f.node(prefix, B + "slack", 2.4, pos, {
+        "operation": "sendAndWait", "select": "channel",
+        "channelId": {"__rl": True, "value": channel, "mode": "name"}, "message": message,
+        "approvalOptions": {"values": {"approvalType": "double", "approveLabel": "Approve", "disapproveLabel": "Reject"}},
+        "options": {"limitWaitTime": {"values": {"limitType": "afterTimeInterval", "resumeAmount": timeout_hours, "resumeUnit": "hours"}}}},
+        webhookId=str(uuid.uuid5(uuid.NAMESPACE_URL, f"wh/{prefix}")))
+    i = if_node(f, prefix + ": approved?", (pos[0] + 230, pos[1]), "={{ $json.data?.approved === true }}", "boolean", "true")
+    f.link(a, i)
+    return a, i
+
+
+def govern_main(f: Flow):
+    # make room for the controls between dedupe and sentiment
+    for n in f.nodes:
+        if n["position"][0] >= 920:
+            n["position"][0] += 900
+    # 1. kill switch
+    autonomy  # (readability: kill switch is a plain IF on AUTOMATION_PAUSED)
+    if_node(f, "Kill switch: paused?", (920, 130), "={{ $env.AUTOMATION_PAUSED === 'true' }}", "boolean", "true")
+    slack_post(f, "Slack: paused, handle manually", (1140, -60), "#ops-inbox",
+               "=:pause_button: Automation is paused. Please handle: {{ $json.sender }}: *{{ $json.subject }}*")
+    unlink(f, "Fingerprint + dedupe", "Audit: received")
+    f.link("Fingerprint + dedupe", "Kill switch: paused?")
+    f.link("Kill switch: paused?", "Slack: paused, handle manually", 0)
+    f.link("Kill switch: paused?", "Audit: received", 1)
+    f.nodes[[n["name"] for n in f.nodes].index("Audit: received")]["position"] = [1140, 130]
+    # 2. PII redaction + prompt-injection screen before any model sees the text
+    code(f, "Redact PII + injection check", (1360, 130), """// Governance: the model never sees raw PII, and instructions hidden in a message are treated as data.
+const PII = [
+  [/\\b(?:\\d[ -]?){13,19}\\b/g, '[CARD]'],                       // card numbers
+  [/\\b\\d{3}[- ]?\\d{3}[- ]?\\d{3}\\b/g, '[TFN/ABN]'],              // AU tax file / business numbers
+  [/\\bBSB[:\\s]*\\d{3}-?\\d{3}\\b/gi, '[BSB]'],
+  [/\\b(?:\\+?61|0)[2-478](?:[ -]?\\d){8}\\b/g, '[PHONE]'],
+  [/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[EMAIL]'],
+];
+const INJECTION = /(ignore|disregard|forget) (all |any )?(previous|prior|above) (instructions|rules)|system prompt|you are now|act as (an?|the) |developer mode|reveal (your|the) (prompt|instructions)/i;
+return $input.all().map(item => {
+  const j = item.json;
+  let body = j.body || '', subject = j.subject || '', hits = 0;
+  for (const [re, tag] of PII) { body = body.replace(re, () => (hits++, tag)); subject = subject.replace(re, tag); }
+  return { json: { ...j, body, subject, pii_redactions: hits,
+                   injection_suspected: INJECTION.test(j.body || '') || INJECTION.test(j.subject || ''),
+                   audit: { pii_redactions: hits } }, binary: item.binary };
+});""")
+    if_node(f, "Injection suspected?", (1580, 130), "={{ $json.injection_suspected }}", "boolean", "true")
+    slack_post(f, "Slack: quarantined for review", (1800, -60), "#ops-inbox",
+               "=:shield: Message held for human review (possible prompt injection) from {{ $json.sender }}: *{{ $json.subject }}*. No automated action was taken.")
+    unlink(f, "Audit: received", "Sentiment")
+    f.chain("Audit: received", "Redact PII + injection check", "Injection suspected?")
+    f.link("Injection suspected?", "Slack: quarantined for review", 0)
+    f.link("Injection suspected?", "Sentiment", 1)
+
+    # every later node reads the redacted message
+    raw = json.dumps(f.nodes).replace("$('Fingerprint + dedupe').item.json.", "$('Redact PII + injection check').item.json.")
+    f.nodes[:] = json.loads(raw)
+
+    # 3. Lane A: auto-accepted bookings still need a person until AUTONOMY_BOOKING=auto
+    x, y = pos_of(f, "Auto-accept?")
+    unlink(f, "Auto-accept?", "TMS: create booking")
+    autonomy(f, "Booking autonomy = auto?", (x + 120, y - 230), "AUTONOMY_BOOKING")
+    f.link("Auto-accept?", "Booking autonomy = auto?", 0)
+    f.link("Booking autonomy = auto?", "TMS: create booking", 0)
+    f.link("Booking autonomy = auto?", "Dispatcher approval (Slack)", 1)
+    # the existing dispatcher approval must check a real approval (timeout = not approved)
+    for n in f.nodes:
+        if n["name"] == "Approved?":
+            n["parameters"]["conditions"]["conditions"][0]["leftValue"] = "={{ $json.data?.approved === true }}"
+
+    # 4. Lane B: tracking replies are reviewed until AUTONOMY_TRACKING=auto
+    x, y = pos_of(f, "Reply: tracking answer")
+    unlink(f, "Tracking agent", "Reply: tracking answer")
+    for n in f.nodes:
+        if n["name"] in ("Reply: tracking answer", "Audit: tracking"):
+            n["position"][0] += 700
+    autonomy(f, "Tracking autonomy = auto?", (x, y), "AUTONOMY_TRACKING")
+    ga, gi = gate(f, "Gate: tracking reply", (x + 230, y + 150), "#customer-service",
+                  "=*Tracking reply ready* for {{ $('Redact PII + injection check').item.json.sender }}\n>{{ $('Tracking agent').item.json.output }}")
+    slack_post(f, "Slack: reply manually (tracking)", (x + 700, y + 300), "#customer-service",
+               "=:pencil2: Tracking reply rejected or timed out. Please reply to {{ $('Redact PII + injection check').item.json.sender }} personally.")
+    f.link("Tracking agent", "Tracking autonomy = auto?")
+    f.link("Tracking autonomy = auto?", "Reply: tracking answer", 0)
+    f.link("Tracking autonomy = auto?", ga, 1)
+    f.link(gi, "Reply: tracking answer", 0)
+    f.link(gi, "Slack: reply manually (tracking)", 1)
+    for n in f.nodes:
+        if n["name"] == "Reply: tracking answer":
+            n["parameters"]["message"] = "={{ $('Tracking agent').item.json.output }}"
+
+    # 5. Lane C: credit notes need a real approval; "invoice is correct" replies are confirmed by Finance
+    x, y = pos_of(f, "Finance approval (Slack)")
+    unlink(f, "Finance approval (Slack)", "Reply: dispute outcome")
+    if_node(f, "Credit approved?", (x + 230, y), "={{ $json.data?.approved === true }}", "boolean", "true")
+    slack_post(f, "Slack: Finance handles (credit)", (x + 460, y - 150), "#finance",
+               "=:pencil2: Credit draft rejected or timed out for {{ $('Re-rate invoice').item.json.invoice }}. Please reply personally.")
+    for n in f.nodes:
+        if n["name"] in ("Reply: dispute outcome", "Audit: dispute"):
+            n["position"][0] += 460
+    f.link("Finance approval (Slack)", "Credit approved?")
+    f.link("Credit approved?", "Reply: dispute outcome", 0)
+    f.link("Credit approved?", "Slack: Finance handles (credit)", 1)
+    x, y = pos_of(f, "Reply: invoice is correct")
+    unlink(f, "Variance over tolerance?", "Reply: invoice is correct")
+    for n in f.nodes:
+        if n["name"] == "Reply: invoice is correct":
+            n["position"][0] += 700
+    ga, gi = gate(f, "Gate: no-variance reply", (x, y + 20), "#finance",
+                  "=*Invoice {{ $json.invoice }} re-rated with no variance* (charged ${{ $json.charged }}, expected ${{ $json.expected }}). OK to tell the customer it is correct?")
+    slack_post(f, "Slack: Finance handles (no variance)", (x + 700, y + 200), "#finance",
+               "=:pencil2: Please reply personally about invoice {{ $('Re-rate invoice').item.json.invoice }}.")
+    f.link("Variance over tolerance?", ga, 1)
+    f.link(gi, "Reply: invoice is correct", 0)
+    f.link(gi, "Slack: Finance handles (no variance)", 1)
+    for n in f.nodes:
+        if n["name"] == "Reply: invoice is correct":
+            n["parameters"]["message"] = n["parameters"]["message"].replace("{{ $json.invoice }}", "{{ $('Re-rate invoice').item.json.invoice }}").replace("{{ $json.charged }}", "{{ $('Re-rate invoice').item.json.charged }}")
+
+    # 6. Lane E: complaint acknowledgements are approved by Ops (short 30-minute window)
+    x, y = pos_of(f, "Reply: complaint acknowledged")
+    unlink(f, "Slack: #ops-escalations", "Reply: complaint acknowledged")
+    for n in f.nodes:
+        if n["name"] in ("Reply: complaint acknowledged", "Audit: complaint"):
+            n["position"][0] += 460
+    ga, gi = gate(f, "Gate: complaint acknowledgement", (x, y + 150), "#ops-escalations",
+                  "=OK to send this acknowledgement for ticket {{ $('Helpdesk: create ticket').item.json.id }}?\n>We're sorry about this. A team member has your case and will contact you {{ $('Score priority').item.json.priority === 'P1' ? 'within 1 hour' : 'today' }}.",
+                  timeout_hours=0.5)
+    f.node("Ops replies personally", B + "noOp", 1, (x + 460, y + 300), {})
+    f.link("Slack: #ops-escalations", ga)
+    f.link(gi, "Reply: complaint acknowledged", 0)
+    f.link(gi, "Ops replies personally", 1)
+
+    f.note("Governance", "### Governance\n- **Kill switch:** AUTOMATION_PAUSED=true sends everything to people.\n- **PII redaction** before any model call; **prompt-injection** screen quarantines suspicious messages.\n- **Human gates** on every customer reply and every write; AUTONOMY_BOOKING / AUTONOMY_TRACKING lift a gate only after shadow-mode sign-off.\n- Approvals time out after 4 h (complaints 30 min) and **fail closed**.\n- Audit row at every stage; Slack keeps who approved.",
+           (920, -560), 820, 240, 7)
+
+
+def govern_docs(f: Flow):
+    x, y = pos_of(f, "Drive: file document")
+    unlink(f, "Clean read?", "Drive: file document")
+    for n in f.nodes:
+        if n["position"][0] >= x:
+            n["position"][0] += 700
+    autonomy(f, "Docs autonomy = auto?", (x, y), "AUTONOMY_DOCS")
+    ga, gi = gate(f, "Gate: confirm filing", (x + 230, y - 180), "#pod-review",
+                  "=File {{ $json.document_type }} for consignment {{ $json.consignment }} (received by {{ $json.received_by }}, confidence {{ $json.confidence }})?")
+    f.link("Clean read?", "Docs autonomy = auto?", 0)
+    f.link("Docs autonomy = auto?", "Drive: file document", 0)
+    f.link("Docs autonomy = auto?", ga, 1)
+    f.link(gi, "Drive: file document", 0)
+    f.link(gi, "Slack: #pod-review", 1)
+
+
+def govern_kb(f: Flow):
+    unlink(f, "Drive: changed policy docs", "One file at a time")
+    for n in f.nodes:
+        if n["position"][0] >= 440:
+            n["position"][0] += 500
+    f.node("List for approval", B + "aggregate", 1, (440, 0), {"aggregate": "aggregateIndividualFields",
+                                                             "fieldsToAggregate": {"fieldToAggregate": [{"fieldToAggregate": "name"}]}, "options": {}})
+    ga, gi = gate(f, "Gate: approve policy changes", (640, 0), "#ops-policy",
+                  "=These policy documents changed and will be used by the customer-facing agent:\n{{ $json.name.map(n => '• ' + n).join('\\n') }}\nApprove re-indexing?", timeout_hours=12)
+    slack_post(f, "Slack: re-index skipped", (900, -200), "#ops-policy", "=:no_entry: Policy re-index not approved; the agent keeps yesterday's knowledge base.")
+    f.chain("Drive: changed policy docs", "List for approval", ga)
+    f.link(gi, "Slack: re-index skipped", 1)
+    # approved: re-fetch the file list into the loop
+    f.link(gi, "One file at a time", 0)
+    for n in f.nodes:
+        if n["name"] == "Drive: download":
+            n["parameters"]["fileId"]["value"] = "={{ $json.id }}"
+    # the loop needs the individual files, not the approval item
+    f.node("Files to index", B + "code", 2, (1100, 0), {"jsCode": "return $('Drive: changed policy docs').all();"})
+    unlink(f, gi, "One file at a time")
+    f.link(gi, "Files to index", 0)
+    f.link("Files to index", "One file at a time")
+    for n in f.nodes:
+        if n["name"] == "One file at a time":
+            n["position"] = [1320, 0]
+        if n["name"] == "Slack: KB updated":
+            n["position"] = [1560, -160]
+        if n["name"] == "Drive: download":
+            n["position"] = [1560, 100]
+        if n["name"] == "Qdrant: upsert chunks":
+            n["position"] = [1800, 100]
+        if n["name"] in ("Load document",):
+            n["position"] = [1800, 330]
+        if n["name"] == "Split text":
+            n["position"] = [1800, 520]
+        if n["name"] == "Embeddings":
+            n["position"] = [2000, 330]
+
+
 def main():
     OUT.mkdir(exist_ok=True)
-    flows = [build_main(), build_docs(), build_kb(), build_brief(), build_err()]
+    m, d, k = build_main(), build_docs(), build_kb()
+    govern_main(m)
+    govern_docs(d)
+    govern_kb(k)
+    flows = [m, d, k, build_brief(), build_err()]
     total = 0
     for i, fl in enumerate(flows, 1):
         data = fl.export()

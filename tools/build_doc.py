@@ -22,6 +22,7 @@ real = lambda f: [n for n in f["nodes"] if not n["type"].endswith("stickyNote")]
 TOTAL = sum(len(real(f)) for f in flows)
 AI_NODES = sum(1 for f in flows for n in real(f) if n["type"].startswith("@n8n/n8n-nodes-langchain."))
 type_counts = Counter(n["type"].split(".")[-1] for f in flows for n in real(f))
+GATES = sum(1 for f in flows for n in real(f) if n["type"].endswith(".slack") and n["parameters"].get("operation") == "sendAndWait")
 
 FRIENDLY = {
     "gmailTrigger": "Gmail trigger", "webhook": "Webhook", "set": "Edit fields", "merge": "Merge", "code": "Code (JS)",
@@ -117,16 +118,16 @@ def build():
 <section class="cover">
   <div class="kicker">Solution design · AI + n8n automation</div>
   <h1>Freight Ops Autopilot</h1>
-  <div class="sub">A multi-agent n8n system that reads every customer message to a road carrier's operations team, decides what it is, and handles it end to end, with a person approving anything that costs money or carries risk.</div>
+  <div class="sub">A governed, multi-agent n8n system that reads every customer message to a road carrier's operations team, decides what it is, and prepares the work end to end. Every customer reply, booking, credit and document filing passes a human approval gate until that lane has earned autonomy.</div>
   <div class="stats">
     <div class="stat"><b>{len(flows)}</b><span>n8n workflows</span></div>
     <div class="stat"><b>{TOTAL}</b><span>nodes (excluding notes)</span></div>
     <div class="stat"><b>{AI_NODES}</b><span>AI nodes: models, agent, tools, memory, RAG</span></div>
-    <div class="stat"><b>6</b><span>intent lanes, 3 with human approval</span></div>
+    <div class="stat"><b>{GATES}</b><span>human approval gates (Slack), all fail-closed</span></div>
   </div>
   <p class="meta"><b>Author:</b> Kamran Qadir, AI automation architect &nbsp;·&nbsp; <b>Version:</b> 1.0, November 2026<br>
   <b>Stack:</b> n8n 1.123 · Claude Opus 5.5 / Haiku 5.5 · Python FastAPI · Postgres · Qdrant · Gmail · Slack · Google Drive<br>
-  <b>Status:</b> all five workflows import and render in n8n; every node that needs an account is flagged until credentials are added. Company names, rates and endpoints are illustrative.</p>
+  <b>Status:</b> all five workflows import and render in n8n (tagged <i>Freight Ops Autopilot</i>); every node that needs an account is flagged until credentials are added. Company names, rates and endpoints are illustrative.</p>
 </section>
 
 <h2>1. The problem and the outcome</h2>
@@ -163,7 +164,7 @@ def build():
 <ul>
 <li><b>AI for language, code for money.</b> Claude reads, classifies, extracts and drafts. Prices, re-rating, tolerances, priority scores and every routing decision after classification are deterministic code you can test and audit.</li>
 <li><b>Read-only by default.</b> The tracking agent's tools can only read, and only the sender's own shipments (enforced by the TMS API, not the prompt).</li>
-<li><b>A person approves anything consequential.</b> Booking exceptions, credit notes and low-confidence documents go to Slack "send and wait" approvals with a 4-hour timeout.</li>
+<li><b>Human gates, fail-closed.</b> Customer replies, bookings, credits, document filing and knowledge-base changes wait for a Slack approval; a timeout means "no". Autonomy is earned per lane (section 5).</li>
 <li><b>Never lose a message.</b> SHA-256 fingerprint de-duplication, retries on every HTTP call, an error workflow on all workflows, and an audit row at every stage.</li>
 <li><b>Right model for the job.</b> Haiku 5.5 handles the two calls every message makes; Opus 5.5 is used only where reasoning or messy input needs it.</li>
 </ul>
@@ -174,11 +175,14 @@ def build():
 <h2 class="pb">3. Workflow 1: Intake &amp; AI Router</h2>
 <figure><img src="images/01-router-overview.png"><figcaption>Figure 1. The full router in the n8n editor: intake on the left, six intent lanes on the right. Red triangles mark nodes waiting for credentials.</figcaption></figure>
 <figure><img src="images/02-router-detail.png"><figcaption>Figure 2. Intake pipeline, the Claude classifier and lanes A–D at working zoom.</figcaption></figure>
+<figure><img src="images/02b-intake-governance.png"><figcaption>Figure 3. Intake with governance controls: kill switch, PII redaction, prompt-injection quarantine, then Claude sentiment and routing.</figcaption></figure>
 <h3>Intake pipeline (every message)</h3>
 <ol class="small">
 <li><b>Gmail trigger / Webhook</b> → <b>Normalise</b> each into one shape: <code>channel, message_id, thread_id, sender, subject, body, has_attachments</code>.</li>
 <li><b>Merge channels</b> → <b>Fingerprint + dedupe</b> (Code): SHA-256 of channel+sender+subject+body, kept 7 days in workflow static data. Duplicates stop here.</li>
-<li><b>Audit: received</b> (Postgres) → <b>Sentiment</b> (Claude Haiku) → <b>Attach sentiment</b>.</li>
+<li><b>Kill switch</b>: if <code>AUTOMATION_PAUSED=true</code>, the message goes straight to #ops-inbox for a person.</li>
+<li><b>Audit: received</b> → <b>Redact PII + injection check</b> (Code): card, TFN/ABN, BSB, phone and email patterns masked before any model sees the text; instruction-like text ("ignore previous instructions", "system prompt", ...) is flagged.</li>
+<li><b>Injection suspected?</b> yes → quarantined in #ops-inbox, no automated action; no → <b>Sentiment</b> (Claude Haiku) → <b>Attach sentiment</b>.</li>
 <li><b>Classify intent</b> (Claude Haiku text classifier, auto-fixing on): booking · tracking · invoice_dispute · documents · complaint · other. Each category is its own output.</li>
 </ol>
 """
@@ -186,8 +190,8 @@ def build():
                  "Turns a free-text booking email into a TMS booking.",
                  ["<b>Extract booking</b>: information extractor with a JSON example schema (shipper, consignee, postcodes, date, service, pieces, weight, DG, notes).",
                   "<b>Validate + quote</b>: POST to the Freight Inbox API (Python): business rules, rate card, policies, reply draft. Returns <code>auto_accept</code> or <code>needs_review</code>.",
-                  "<b>Auto-accept?</b> yes → <b>TMS: create booking</b> → <b>Reply: booking confirmed</b> with the consignment number.",
-                  "no → <b>Dispatcher approval (Slack)</b>: issues and quote, Approve/Reject, waits up to 4 h → approved: create booking; rejected: <b>Reply: need more details</b>.",
+                  "<b>Auto-accept?</b> yes → <b>Booking autonomy = auto?</b> (<code>AUTONOMY_BOOKING</code>, default off) → off: the dispatcher approves even clean bookings; on: <b>TMS: create booking</b> → <b>Reply: booking confirmed</b>.",
+                  "no → <b>Dispatcher approval (Slack)</b>: issues and quote, Approve/Reject, waits up to 4 h; only an explicit approval creates the booking. Rejected or timed out: <b>Reply: need more details</b>.",
                   "<b>Audit: booking</b>."],
                  "booking in TMS + confirmation email, or a reasoned request for details.")
     body += lane("Lane B: Tracking agent", [("Claude Opus agent", "ai"), ("3 read-only tools", "code"), ("Postgres memory", "code")],
@@ -195,14 +199,14 @@ def build():
                  ["<b>Tracking agent</b> (AI agent, max 6 iterations) with tools: <b>get shipment</b> (TMS, scoped to the sender), <b>live ETA</b> (telematics), <b>policy search</b> (Qdrant RAG over operations policies).",
                   "<b>Memory (Postgres)</b>: last 10 turns per email thread, so follow-ups like \"and the second pallet?\" work.",
                   "System prompt: never invent a status or time; if tools return nothing, say so and offer a call back.",
-                  "<b>Reply: tracking answer</b> → <b>Audit: tracking</b>."],
+                  "<b>Tracking autonomy = auto?</b> (<code>AUTONOMY_TRACKING</code>, default off) → off: <b>Gate: tracking reply</b> in #customer-service shows the draft; approved → <b>Reply: tracking answer</b>; rejected or timed out → a person replies.", "<b>Audit: tracking</b>."],
                  "a short email with consignment number, latest event and time (Australia/Sydney).")
     body += lane("Lane C: Invoice dispute", [("Claude extraction + writing", "ai"), ("Deterministic re-rate", "code"), ("Finance approval", "human")],
                  "Checks a disputed invoice line by line against the contract.",
                  ["<b>Extract dispute</b>: invoice number, disputed amount, reason.",
                   "<b>TMS: get invoice</b> → <b>TMS: contract rates</b> → <b>Re-rate invoice</b> (Code): recompute each line from lane base + per-kg, minimum charge and fuel levy.",
-                  "<b>Variance over tolerance?</b> (more than $5 or 1%): no → <b>Reply: invoice is correct</b> with line detail.",
-                  "yes → <b>Draft explanation</b> (Claude) → <b>Finance approval (Slack)</b> → <b>Reply: dispute outcome</b>.",
+                  "<b>Variance over tolerance?</b> (more than $5 or 1%): no → <b>Gate: no-variance reply</b> (Finance confirms) → <b>Reply: invoice is correct</b>.",
+                  "yes → <b>Draft explanation</b> (Claude) → <b>Finance approval (Slack)</b> → <b>Credit approved?</b> → <b>Reply: dispute outcome</b>, or Finance replies personally.",
                   "<b>Audit: dispute</b>."],
                  "a factual reply; credit notes only after Finance approves.")
     body += lane("Lane D: Documents", [("Sub-workflow 2", "code")],
@@ -212,23 +216,46 @@ def build():
     body += lane("Lane E: Complaint", [("Priority scoring", "code"), ("Ops escalation", "human")],
                  "Gets the right person on a complaint fast.",
                  ["<b>CRM: customer tier</b> → <b>Score priority</b> (Code): sentiment strength, key-account bonus, keywords (damage, injury, legal, media) → P1/P2/P3.",
-                  "<b>Helpdesk: create ticket</b> → <b>Slack: #ops-escalations</b> → <b>Reply: complaint acknowledged</b> with ticket number and response time → <b>Audit: complaint</b>."],
-                 "ticket + escalation + acknowledgement within a minute.")
+                  "<b>Helpdesk: create ticket</b> → <b>Slack: #ops-escalations</b> → <b>Gate: complaint acknowledgement</b> (30-minute window) → <b>Reply: complaint acknowledged</b>, or Ops replies personally → <b>Audit: complaint</b>."],
+                 "ticket + escalation within a minute; acknowledgement once Ops approves.")
     body += lane("Lane F: Other", [("Slack", "human")], "Anything unrouted goes to #ops-inbox so nothing is silently dropped.", ["<b>Slack: #ops-inbox (unrouted)</b>."], "a person decides.")
 
     body += f"""
 <h2 class="pb">4. Supporting workflows</h2>
 <h3>Workflow 2: Document Processing</h3>
-<figure><img src="images/03-documents.png"><figcaption>Figure 3. Attachments split by type: PDFs to text extraction, photos to Claude vision; a structured record is cross-checked with the TMS before filing.</figcaption></figure>
-<p class="small">Cross-check rules (Code): consignment exists; pieces match the booking; a POD is signed; damage noted; read confidence ≥ 0.85. Any failure goes to <b>#pod-review</b> instead of filing. Clean reads are saved to Drive as <code>CN_TYPE_yyyyMMdd-HHmm</code> and attached to the consignment in the TMS.</p>
+<figure><img src="images/03-documents.png"><figcaption>Figure 4. Attachments split by type: PDFs to text extraction, photos to Claude vision; a structured record is cross-checked with the TMS before filing.</figcaption></figure>
+<p class="small">Governance: clean reads still pass <b>Docs autonomy = auto?</b> (<code>AUTONOMY_DOCS</code>, default off) and <b>Gate: confirm filing</b> in #pod-review before anything is written to Drive or the TMS. Cross-check rules (Code): consignment exists; pieces match the booking; a POD is signed; damage noted; read confidence ≥ 0.85. Any failure goes to <b>#pod-review</b> instead of filing. Clean reads are saved to Drive as <code>CN_TYPE_yyyyMMdd-HHmm</code> and attached to the consignment in the TMS.</p>
 <h3>Workflow 3: Knowledge Base (RAG) Ingestion</h3>
-<figure><img src="images/04-knowledge-base.png"><figcaption>Figure 4. Nightly re-index of changed policy documents into Qdrant (1,200-character chunks, 150 overlap).</figcaption></figure>
+<figure><img src="images/04-knowledge-base.png"><figcaption>Figure 5. Nightly re-index of changed policy documents into Qdrant (1,200-character chunks, 150 overlap). The list of changed documents must be approved in #ops-policy first, because they change what the customer-facing agent says.</figcaption></figure>
 <h3>Workflow 4: Daily Ops Briefing</h3>
-<figure><img src="images/05-daily-briefing.png"><figcaption>Figure 5. Three data sources in parallel, bundled, summarised by Claude, sent to Slack and email.</figcaption></figure>
+<figure><img src="images/05-daily-briefing.png"><figcaption>Figure 6. Three data sources in parallel, bundled, summarised by Claude, sent to Slack and email.</figcaption></figure>
 <h3>Workflow 5: Error Handler</h3>
-<figure><img src="images/06-error-handler.png" style="width:70%"><figcaption>Figure 6. Set as the error workflow on the other four.</figcaption></figure>
+<figure><img src="images/06-error-handler.png" style="width:70%"><figcaption>Figure 7. Set as the error workflow on the other four.</figcaption></figure>
 
-<h2 class="pb">5. AI design</h2>
+<h2 class="pb">5. Governance and human gates</h2>
+<p>Governance is designed in, not added later. The default is <b>fail-closed</b>: until a lane proves itself in shadow mode, a person approves every customer-facing message and every write. Approvals are Slack "send and wait" messages with Approve/Reject buttons. A timeout counts as <i>not approved</i> and hands the item to a person.</p>
+<table><tr><th>#</th><th>Gate</th><th>Where</th><th>Channel</th><th>Timeout</th><th>Lifted by</th></tr>
+<tr><td>1</td><td>Booking approval (clean bookings too)</td><td>Lane A</td><td>#dispatch</td><td>4 h</td><td><code>AUTONOMY_BOOKING=auto</code> (clean bookings only; exceptions always gated)</td></tr>
+<tr><td>2</td><td>Tracking reply</td><td>Lane B</td><td>#customer-service</td><td>4 h</td><td><code>AUTONOMY_TRACKING=auto</code></td></tr>
+<tr><td>3</td><td>Credit note / dispute reply</td><td>Lane C</td><td>#finance</td><td>4 h</td><td>never: money always needs a person</td></tr>
+<tr><td>4</td><td>"Invoice is correct" reply</td><td>Lane C</td><td>#finance</td><td>4 h</td><td>never</td></tr>
+<tr><td>5</td><td>Complaint acknowledgement</td><td>Lane E</td><td>#ops-escalations</td><td>30 min</td><td>never</td></tr>
+<tr><td>6</td><td>Document filing (TMS write)</td><td>Workflow 2</td><td>#pod-review</td><td>4 h</td><td><code>AUTONOMY_DOCS=auto</code> (low-confidence reads always gated)</td></tr>
+<tr><td>7</td><td>Knowledge-base re-index</td><td>Workflow 3</td><td>#ops-policy</td><td>12 h</td><td>never: policy changes alter what the agent tells customers</td></tr></table>
+<h3>Controls</h3>
+<table><tr><th>Risk</th><th>Control</th><th>Implemented in</th></tr>
+<tr><td>Runaway automation</td><td>Kill switch <code>AUTOMATION_PAUSED</code>, read on every message</td><td>Intake</td></tr>
+<tr><td>PII sent to model providers</td><td>Pattern redaction (cards, TFN/ABN, BSB, phone, email) before every model call; the sender address is kept only for routing and replies</td><td>Redact PII + injection check</td></tr>
+<tr><td>Prompt injection</td><td>Instruction-like text is quarantined for a human; messages reach agents as data inside a defined prompt; tools are read-only and scoped server-side</td><td>Intake, Lane B</td></tr>
+<tr><td>Hallucinated facts</td><td>Agents may only state tool results; numbers come from code; confidence thresholds on documents</td><td>Lanes A-C, Workflow 2</td></tr>
+<tr><td>Wrong money</td><td>Deterministic re-rating, a tolerance rule, Finance approval</td><td>Lane C</td></tr>
+<tr><td>Over-privileged access</td><td>Separate read-only and write-scoped API credentials; n8n credential vault; header-auth webhook</td><td>All</td></tr>
+<tr><td>Silent failure</td><td>Error workflow on all workflows, retries, fail-closed approvals</td><td>Workflow 5</td></tr>
+<tr><td>No accountability</td><td>Audit row at every stage (hash, stage, intent, PII count); Slack records who approved what; workflows generated from version-controlled code</td><td>Postgres, Git</td></tr>
+<tr><td>Model drift</td><td>Model IDs pinned per node; a labelled evaluation set re-run before any model or prompt change</td><td>Rollout</td></tr></table>
+<div class="box warn"><b>Autonomy ladder.</b> Shadow mode (no sends, no writes) → every action gated → gates lifted per lane only after two weeks at ≥ 98% approval with no material corrections, signed off by the lane owner. Money, complaints and knowledge-base changes stay gated permanently.</div>
+
+<h2 class="pb">6. AI design</h2>
 <table><tr><th>Step</th><th>Node</th><th>Model</th><th>Why AI here</th><th>Guardrail</th></tr>
 <tr><td>Sentiment</td><td>Sentiment analysis</td><td>Haiku 5.5</td><td>tone is language</td><td>only feeds a priority score; never decides alone</td></tr>
 <tr><td>Routing</td><td>Text classifier</td><td>Haiku 5.5</td><td>six fuzzy categories</td><td>fallback category "other" → a human; auto-fixing on</td></tr>
@@ -250,7 +277,7 @@ Router (classifier system template)
 You route messages for an Australian road carrier's operations inbox. Choose the single best
 category. If a message is both a complaint and a tracking question, choose complaint.</pre>
 
-<h2>6. Data and integrations</h2>
+<h2>7. Data and integrations</h2>
 <table><tr><th>System</th><th>Calls</th><th>Direction</th></tr>
 <tr><td>TMS API</td><td><code>POST /bookings</code>, <code>GET /shipments/{{ref}}</code>, <code>GET /eta/{{cn}}</code>, <code>GET /invoices/{{n}}</code>, <code>GET /customers/{{id}}/rates</code>, <code>GET /consignments/{{cn}}</code>, <code>POST /consignments/{{cn}}/documents</code>, <code>GET /jobs</code>, <code>GET /deliveries/at-risk</code></td><td>read + write</td></tr>
 <tr><td>Freight Inbox API (Python)</td><td><code>POST /process</code>: validate, quote, policies, reply draft</td><td>read</td></tr>
@@ -258,7 +285,7 @@ category. If a message is both a complaint and a tracking question, choose compl
 <tr><td>Google Drive</td><td>upload documents; search + download policies</td><td>read + write</td></tr>
 <tr><td>Postgres</td><td><code>ops_audit</code> table; n8n chat memory</td><td>write</td></tr>
 <tr><td>Qdrant</td><td>collection <code>ops_policies</code></td><td>read (agent), write (nightly)</td></tr>
-<tr><td>Slack</td><td>#dispatch, #finance (approvals); #ops-escalations, #pod-review, #ops-inbox, #ops-daily, #automation, #automation-alerts</td><td>write + approval callbacks</td></tr></table>
+<tr><td>Slack</td><td>#dispatch, #finance, #customer-service, #ops-escalations, #pod-review, #ops-policy (approvals); #ops-escalations, #pod-review, #ops-inbox, #ops-daily, #automation, #automation-alerts</td><td>write + approval callbacks</td></tr></table>
 <pre>CREATE TABLE ops_audit (
   id           bigserial PRIMARY KEY,
   message_hash text        NOT NULL,
@@ -272,12 +299,12 @@ category. If a message is both a complaint and a tracking question, choose compl
 CREATE INDEX ON ops_audit (message_hash);
 CREATE INDEX ON ops_audit (created_at);</pre>
 
-<h2>7. Reliability, security and cost</h2>
+<h2>8. Reliability, security and cost</h2>
 <h3>Reliability</h3>
 <ul class="small">
 <li><b>Idempotency:</b> message fingerprint stops double-polls and retries from creating duplicate bookings or tickets.</li>
 <li><b>Retries:</b> every HTTP node retries 3 times with 2 s back-off and a 20 s timeout.</li>
-<li><b>Approvals can't hang forever:</b> Slack waits are capped at 4 hours, then the item is treated as not approved.</li>
+<li><b>Approvals can't hang forever:</b> Slack waits are capped (30 min to 12 h by gate), then the item is treated as not approved and handed to a person.</li>
 <li><b>Error workflow</b> on every workflow → Slack alert with an execution link + audit row.</li>
 <li><b>Scale:</b> run n8n in queue mode (main + workers + Redis + Postgres). Lanes are independent, so workers scale horizontally.</li>
 </ul>
@@ -300,7 +327,7 @@ CREATE INDEX ON ops_audit (created_at);</pre>
 <tr><td><b>Total</b></td><td></td><td></td><td class=num><b>≈ $124</b></td></tr></table>
 <p class="small">The tracking agent is about 70% of spend. If evaluation shows Sonnet-class quality is enough for tracking answers, that lane is the first place to cut cost.</p>
 
-<h2>8. Testing and rollout</h2>
+<h2>9. Testing and rollout</h2>
 <ol class="small">
 <li><b>Labelled sample set:</b> 200 real messages labelled by intent. Router accuracy target ≥ 95%; check the confusion between complaint and tracking.</li>
 <li><b>Pinned data in n8n</b> for every lane, so each branch runs without live systems; the Freight Inbox API has its own pytest suite (16 tests).</li>
@@ -309,7 +336,7 @@ CREATE INDEX ON ops_audit (created_at);</pre>
 <li><b>Ongoing:</b> daily briefing shows auto vs reviewed counts; weekly review of rejected approvals to tune rules and prompts.</li>
 </ol>
 
-<h2>9. Deployment</h2>
+<h2>10. Deployment</h2>
 <pre># docker compose (production shape)
 n8n main (editor + webhooks) · n8n workers × N · Redis · Postgres 16 · Qdrant · Freight Inbox API
 
