@@ -10,8 +10,9 @@ from designdoc import build
 
 ROOT = Path(__file__).resolve().parent.parent
 INBOX = ROOT.parent / "freight-inbox-agent" / "n8n"
-SYSTEMS = {"FREIGHT_API_URL": "Freight Inbox Agent API (FastAPI + Claude)", "TMS_API_URL": "TMS: shipments, PODs, invoices",
-           "HELPDESK_API_URL": "Helpdesk (tickets)"}
+SYSTEMS = {"FREIGHT_API_URL": "Freight Inbox Agent API (FastAPI + Claude)", "TMS_API_URL": "Transynq TMS API (Azure)",
+           "HELPDESK_API_URL": "Helpdesk (tickets)", "microsoftSql": "Azure SQL Database (ops data, audit)",
+           "azureStorage": "Azure Blob Storage (documents, policies)"}
 
 BEFORE = """
 <h2>1. The problem</h2>
@@ -25,6 +26,17 @@ re-rates invoices by hand and chases signatures. Response times stretch to hours
 <tr><td>n8n role</td><td>Gmail trigger → API → Slack (bookings or review)</td><td>Orchestration of 5 workflows with gates, audit and an error workflow</td></tr>
 <tr><td>Human control</td><td>Risky or incomplete bookings go to <code>#freight-review</code></td><td>Slack approval gates for replies, disputes, complaints, filings and policy changes</td></tr>
 <tr><td>Status</td><td>Working code: 16 tests, Docker, runs locally with n8n</td><td>Importable n8n design, 119 nodes</td></tr></table>
+<h2>3. Platform: Transynq on Azure</h2>
+<p>These flows are built for Transynq, a transport management system that runs on Microsoft Azure with Azure SQL. The automation uses the
+same platform, so data stays in the customer's Azure tenant and region.</p>
+<table><tr><th>Need</th><th>Azure service</th><th>Used by</th></tr>
+<tr><td>Operational data and audit log</td><td><b>Azure SQL Database</b> (<code>ops.audit_log</code>, inbox statistics)</td><td>Every Freight Ops workflow through n8n's Microsoft SQL node</td></tr>
+<tr><td>Shipments, PODs, invoices</td><td>Transynq API (App Service / Container Apps on Azure SQL)</td><td>Tracking agent tools, booking and document lanes</td></tr>
+<tr><td>Documents and policy files</td><td><b>Azure Blob Storage</b> (<code>ops-documents</code>, <code>ops-policies</code> containers)</td><td>Document processing, knowledge-base ingestion</td></tr>
+<tr><td>Policy knowledge base (RAG)</td><td><b>Azure AI Search</b> index <code>ops-policies</code> with <b>Azure OpenAI</b> embeddings</td><td>Tracking agent tool, nightly re-index</td></tr>
+<tr><td>Agent conversation memory</td><td><b>Azure Cache for Redis</b> (7-day TTL per customer thread)</td><td>Tracking agent</td></tr>
+<tr><td>n8n and the Python service</td><td>Azure Container Apps (or AKS), secrets in <b>Key Vault</b>, managed identity to Blob Storage</td><td>All workflows</td></tr>
+<tr><td>Reasoning</td><td>Claude (Anthropic API, or Claude models in Microsoft Foundry where the tenant prefers Azure billing)</td><td>Classification, extraction, agent, briefing</td></tr></table>
 <div class="box ok"><b>Target outcome.</b> Every message routed within a minute. Clean bookings, tracking answers and filed documents need
 no human touch; disputes, flagged bookings and complaints reach the right person in Slack with the facts, a draft reply and an
 Approve/Reject button. Every step is written to an audit log.</div>
@@ -51,18 +63,18 @@ WORKFLOWS = {
         purpose="The Freight Ops Autopilot entry point. Gmail and a portal/EDI webhook feed one intake with governance controls; Claude scores sentiment and routes each message to one of six lanes.",
         steps=["Kill switch, PII redaction and a prompt-injection check that quarantines suspicious mail; then Claude sentiment and the intent classifier (Haiku).",
                "<b>Booking</b>: Claude Opus extracts the booking; the Freight Inbox Agent API validates and quotes; dispatcher approval for flagged bookings.",
-               "<b>Tracking</b>: a Claude agent with three read-only TMS tools and Postgres memory drafts the answer; customer-service gate unless autonomy is on.",
+               "<b>Tracking</b>: a Claude agent with read-only TMS tools, Azure AI Search policy retrieval and Azure Cache for Redis memory drafts the answer; customer-service gate unless autonomy is on.",
                "<b>Invoice dispute</b>: Claude extracts the disputed lines; deterministic re-rate in code; finance approval (maker-checker for credit notes).",
                "<b>Documents</b>: runs the document-processing workflow. <b>Complaint</b>: priority scoring and an ops-escalation gate. <b>Other</b>: <code>#ops-inbox</code>, nothing silently dropped."],
         n8n="01-router-overview.png", n8n_caption="Intake & AI Router in the n8n editor: intake and governance on the left, six intent lanes on the right."),
     "FOADocProcessing1": dict(
-        purpose="Splits attachments by type: PDFs to text extraction, photos to Claude vision. A structured record is cross-checked with the TMS before filing; mismatches wait for POD review.",
+        purpose="Splits attachments by type: PDFs to text extraction, photos to Claude vision. A structured record is cross-checked with the TMS; clean documents are stored in Azure Blob Storage (<code>ops-documents/&lt;consignment&gt;/</code>) and attached in Transynq, mismatches wait for POD review.",
         n8n="03-documents.png"),
     "FOAKnowledgeBase1": dict(
-        purpose="Nightly re-index of changed policy documents into Qdrant. Because these documents change what the customer-facing agent says, the list of changes is approved in <code>#ops-policy</code> first.",
+        purpose="Nightly: policy files changed in the last 24 hours in the <code>ops-policies</code> Blob container are re-embedded with Azure OpenAI into the Azure AI Search index. Because these documents change what the customer-facing agent says, the list of changes is approved in <code>#ops-policy</code> first.",
         n8n="04-knowledge-base.png"),
     "FOADailyBriefing1": dict(
-        purpose="Weekdays 06:00: three data sources in parallel, bundled and summarised by Claude, sent to Slack and email for the morning operations meeting.",
+        purpose="Weekdays 06:00: today's jobs and at-risk deliveries from Transynq plus yesterday's inbox statistics from Azure SQL, summarised by Claude, sent to Slack and email for the morning operations meeting.",
         n8n="05-daily-briefing.png"),
     "FOAErrorHandler01": dict(purpose="Error workflow for the Freight Ops flows: Slack alert with execution link and an audit row."),
 }
@@ -74,21 +86,23 @@ GOV = """
 <tr><td>AI cannot act alone</td><td>Risky/incomplete bookings always go to review</td><td>Agent tools are read-only; writes sit behind gates</td></tr>
 <tr><td>Money</td><td>Rate card in code, not AI</td><td>Re-rate in code; credit notes need maker-checker</td></tr>
 <tr><td>Fail-closed</td><td>Errors → review channel</td><td>Gate timeout = not approved; error workflow</td></tr>
-<tr><td>Audit</td><td>Decision, reasons and quote returned per booking</td><td><code>audit_log</code> rows on every lane</td></tr></table>
+<tr><td>SQL safety</td><td>—</td><td>The Microsoft SQL node has no bind variables, so every value is escaped as a T-SQL literal; the n8n login can only INSERT into <code>ops.audit_log</code> and SELECT the statistics view</td></tr>
+<tr><td>Audit</td><td>Decision, reasons and quote returned per booking</td><td><code>ops.audit_log</code> rows in Azure SQL on every lane, including every hand-off to a person</td></tr></table>
 """
 
 AFTER = """
 <h2 class="pb">Freight Inbox Agent: service internals</h2>
 <figure><img src="images/freight-inbox-service-architecture.png"><figcaption>The Python service behind the Freight Inbox Agent: extract (Claude structured outputs, with an offline rules fallback), validate, quote, retrieve policies, draft reply.</figcaption></figure>
 <h2>Deployment</h2>
-<p><b>Freight Inbox Agent</b>: <code>docker compose up</code> starts the FastAPI service and n8n; 16 automated tests; Gmail and Slack credentials
-in n8n. <b>Freight Ops Autopilot</b>: n8n (queue mode for production), Postgres for audit and chat memory, Qdrant for policies, Claude through
-the Anthropic API; workflows import inactive with <code>n8n import:workflow</code>.</p>
+<p><b>Freight Inbox Agent</b>: <code>docker compose up</code> runs the FastAPI service and n8n locally (16 automated tests); in production
+the same container image runs on Azure Container Apps next to n8n. <b>Freight Ops Autopilot</b>: n8n in queue mode on Azure Container Apps,
+Azure SQL Database for audit and statistics, Azure Blob Storage, Azure AI Search with Azure OpenAI embeddings, Azure Cache for Redis, secrets in
+Key Vault, Claude for reasoning. Workflows import inactive with <code>n8n import:workflow</code>.</p>
 """
 
 if __name__ == "__main__":
     build(dict(
-        title="Transportation & Freight Automation", kicker="Design document · n8n + Claude + Python · logistics",
+        title="Transportation & Freight Automation", kicker="Design document · n8n + Claude + Python · Transynq on Azure SQL + Azure",
         subtitle="Freight Inbox Agent (booking emails to priced bookings) and Freight Ops Autopilot (the whole operations inbox), with human gates and audit.",
         disclaimer="Reference designs and working code by the author.",
         out=ROOT / "docs" / "Transportation-Flows-Design.html", images="images",

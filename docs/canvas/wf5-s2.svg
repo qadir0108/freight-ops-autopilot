@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1090.0 -370 1500 900" width="1500" height="900" font-family="Segoe UI, Arial, sans-serif"><defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#dee2e6"/></pattern></defs><rect x="1090.0" y="-370" width="1500" height="900" fill="#fafbfc"/><rect x="1090.0" y="-370" width="1500" height="900" fill="url(#dots)"/><rect x="-200" y="-420" width="680" height="200" rx="6" fill="#fff5d6" stroke="#f0d78c"/>
+<text x="-188" y="-394" font-size="15" font-weight="700" fill="#3d3a2a">Document processing (sub-workflow)</text>
+<text x="-188" y="-370" font-size="12.5" font-weight="400" fill="#3d3a2a">Splits attachments, reads PDFs as text and photos with Claude vision, extracts a structured</text>
+<text x="-188" y="-354" font-size="12.5" font-weight="400" fill="#3d3a2a">POD / BOL / DG record, checks it against the TMS consignment, files it in Azure Blob</text>
+<text x="-188" y="-338" font-size="12.5" font-weight="400" fill="#3d3a2a">Storage and updates the TMS. Low-confidence reads go to a person.</text>
+<path d="M1180.0,230 C1180.0,170 1290.0,160 1290.0,100" fill="none" stroke="#9775fa" stroke-width="1.8" stroke-dasharray="6 4"/>
+<text x="1180.0" y="222" font-size="10.5" fill="#7048e8" text-anchor="middle">model</text>
+<path d="M100,50.0 C160,50.0 160,50.0 220,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M211,45.0 L220,50.0 L211,55.0 z" fill="#8f99a8"/>
+<path d="M320,50.0 C380,50.0 380,50.0 440,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M431,45.0 L440,50.0 L431,55.0 z" fill="#8f99a8"/>
+<path d="M540,25.0 C610.0,25.0 610.0,-70.0 680,-70.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M671,-75.0 L680,-70.0 L671,-65.0 z" fill="#8f99a8"/>
+<text x="546" y="20.0" font-size="11" fill="#5c6370">pdf</text>
+<path d="M540,50.0 C610.0,50.0 610.0,170.0 680,170.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M671,165.0 L680,170.0 L671,175.0 z" fill="#8f99a8"/>
+<text x="546" y="45.0" font-size="11" fill="#5c6370">image</text>
+<path d="M540,75.0 C610.0,75.0 610.0,370.0 680,370.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M671,365.0 L680,370.0 L671,375.0 z" fill="#8f99a8"/>
+<text x="546" y="70.0" font-size="11" fill="#5c6370">fallback</text>
+<path d="M780,-70.0 C850.0,-70.0 850.0,33.333333333333336 920,33.333333333333336" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M911,28.333333333333336 L920,33.333333333333336 L911,38.333333333333336 z" fill="#8f99a8"/>
+<path d="M780,170.0 C850.0,170.0 850.0,66.66666666666667 920,66.66666666666667" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M911,61.66666666666667 L920,66.66666666666667 L911,71.66666666666667 z" fill="#8f99a8"/>
+<path d="M1020,50.0 C1080,50.0 1080,50.0 1140,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M1131,45.0 L1140,50.0 L1131,55.0 z" fill="#8f99a8"/>
+<path d="M1440,50.0 C1500,50.0 1420,50.0 1480,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M1471,45.0 L1480,50.0 L1471,55.0 z" fill="#8f99a8"/>
+<path d="M1580,50.0 C1650.0,50.0 1650.0,50.0 1720,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M1711,45.0 L1720,50.0 L1711,55.0 z" fill="#8f99a8"/>
+<path d="M1820,50.0 C1890.0,50.0 1890.0,50.0 1960,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M1951,45.0 L1960,50.0 L1951,55.0 z" fill="#8f99a8"/>
+<path d="M2060,33.333333333333336 C2130.0,33.333333333333336 2130.0,-70.0 2200,-70.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M2191,-75.0 L2200,-70.0 L2191,-65.0 z" fill="#8f99a8"/>
+<text x="2066" y="28.333333333333336" font-size="11" fill="#5c6370">true</text>
+<path d="M2060,66.66666666666667 C2480.0,66.66666666666667 2480.0,190.0 2900,190.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M2891,185.0 L2900,190.0 L2891,195.0 z" fill="#8f99a8"/>
+<text x="2066" y="61.66666666666667" font-size="11" fill="#5c6370">false</text>
+<path d="M3000,-70.0 C3070.0,-70.0 3070.0,-70.0 3140,-70.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M3131,-75.0 L3140,-70.0 L3131,-65.0 z" fill="#8f99a8"/>
+<path d="M3240,-70.0 C3310.0,-70.0 3310.0,50.0 3380,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M3371,45.0 L3380,50.0 L3371,55.0 z" fill="#8f99a8"/>
+<path d="M3000,190.0 C3190.0,190.0 3190.0,50.0 3380,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M3371,45.0 L3380,50.0 L3371,55.0 z" fill="#8f99a8"/>
+<path d="M3480,50.0 C3540,50.0 3540,50.0 3600,50.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M3591,45.0 L3600,50.0 L3591,55.0 z" fill="#8f99a8"/>
+<path d="M2530,-250.0 C2595.0,-250.0 2595.0,-250.0 2660,-250.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M2651,-255.0 L2660,-250.0 L2651,-245.0 z" fill="#8f99a8"/>
+<path d="M2300,-86.66666666666666 C2600.0,-86.66666666666666 2600.0,-70.0 2900,-70.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M2891,-75.0 L2900,-70.0 L2891,-65.0 z" fill="#8f99a8"/>
+<text x="2306" y="-91.66666666666666" font-size="11" fill="#5c6370">true</text>
+<path d="M2300,-53.33333333333333 C2365.0,-53.33333333333333 2365.0,-250.0 2430,-250.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M2421,-255.0 L2430,-250.0 L2421,-245.0 z" fill="#8f99a8"/>
+<text x="2306" y="-58.33333333333333" font-size="11" fill="#5c6370">false</text>
+<path d="M2760,-266.6666666666667 C2830.0,-266.6666666666667 2830.0,-70.0 2900,-70.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M2891,-75.0 L2900,-70.0 L2891,-65.0 z" fill="#8f99a8"/>
+<text x="2766" y="-271.6666666666667" font-size="11" fill="#5c6370">true</text>
+<path d="M2760,-233.33333333333331 C2830.0,-233.33333333333331 2830.0,190.0 2900,190.0" fill="none" stroke="#8f99a8" stroke-width="2"/>
+<path d="M2891,185.0 L2900,190.0 L2891,195.0 z" fill="#8f99a8"/>
+<text x="2766" y="-238.33333333333331" font-size="11" fill="#5c6370">false</text>
+<rect x="0" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<path d="M2,40 L-14,50 L2,60" fill="#e8590c"/>
+<text x="50.0" y="57.0" font-size="19" font-weight="700" fill="#e8590c" text-anchor="middle">CALL</text>
+<text x="50.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">When called by</text>
+<text x="50.0" y="139" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">router</text>
+<rect x="220" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="270.0" y="57.0" font-size="15" font-weight="700" fill="#0c8599" text-anchor="middle">SPLIT</text>
+<text x="270.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Split attachments</text>
+<rect x="440" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="490.0" y="57.0" font-size="19" font-weight="700" fill="#2f9e44" text-anchor="middle">SW</text>
+<text x="490.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">PDF or image?</text>
+<rect x="680" y="-120" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="730.0" y="-63.0" font-size="19" font-weight="700" fill="#495057" text-anchor="middle">FILE</text>
+<text x="730.0" y="2" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Read PDF text</text>
+<rect x="680" y="120" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="730.0" y="177.0" font-size="15" font-weight="700" fill="#c96442" text-anchor="middle">CLAUDE</text>
+<text x="730.0" y="242" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Claude vision: read</text>
+<text x="730.0" y="259" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">photo</text>
+<rect x="680" y="320" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="730.0" y="377.0" font-size="19" font-weight="700" fill="#868e96" text-anchor="middle">NOOP</text>
+<text x="730.0" y="442" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Unsupported file</text>
+<rect x="920" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="970.0" y="57.0" font-size="19" font-weight="700" fill="#0c8599" text-anchor="middle">MRG</text>
+<text x="970.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Merge text</text>
+<rect x="1140" y="0" width="300" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="1156" y="30" font-size="13" font-weight="700" fill="#7048e8">EXTRACT</text>
+<text x="1156" y="54" font-size="14" font-weight="600" fill="#1f2328">Extract document record</text>
+<circle cx="1180" cy="270" r="40" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="1180" y="276" font-size="15" font-weight="700" fill="#c96442" text-anchor="middle">A\</text>
+<text x="1180.0" y="330" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Claude Opus</text>
+<text x="1180.0" y="347" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">(documents)</text>
+<text x="1180.0" y="366" font-size="11.5" fill="#6a737d" text-anchor="middle">claude-opus-5-5</text>
+<rect x="1480" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="1530.0" y="57.0" font-size="19" font-weight="700" fill="#3b5bdb" text-anchor="middle">HTTP</text>
+<text x="1530.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">TMS: get</text>
+<text x="1530.0" y="139" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">consignment</text>
+<text x="1530.0" y="158" font-size="11.5" fill="#6a737d" text-anchor="middle">GET TMS_API_URL</text>
+<rect x="1720" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="1770.0" y="57.0" font-size="19" font-weight="700" fill="#f08c00" text-anchor="middle">{ }</text>
+<text x="1770.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Cross-check</text>
+<rect x="1960" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="2010.0" y="57.0" font-size="19" font-weight="700" fill="#2f9e44" text-anchor="middle">IF</text>
+<text x="2010.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Clean read?</text>
+<rect x="2900" y="-120" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="2950.0" y="-63.0" font-size="19" font-weight="700" fill="#0078d4" text-anchor="middle">BLOB</text>
+<text x="2950.0" y="2" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Blob: file document</text>
+<text x="2950.0" y="21" font-size="11.5" fill="#6a737d" text-anchor="middle">blob: create</text>
+<rect x="3140" y="-120" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="3190.0" y="-63.0" font-size="19" font-weight="700" fill="#3b5bdb" text-anchor="middle">HTTP</text>
+<text x="3190.0" y="2" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">TMS: attach +</text>
+<text x="3190.0" y="19" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">update status</text>
+<text x="3190.0" y="38" font-size="11.5" fill="#6a737d" text-anchor="middle">POST TMS_API_URL</text>
+<rect x="2900" y="140" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="2950.0" y="197.0" font-size="15" font-weight="700" fill="#4a154b" text-anchor="middle">SLACK</text>
+<text x="2950.0" y="262" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Slack: #pod-review</text>
+<text x="2950.0" y="281" font-size="11.5" fill="#6a737d" text-anchor="middle">post: message</text>
+<rect x="3380" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="3430.0" y="57.0" font-size="19" font-weight="700" fill="#e8590c" text-anchor="middle">AGG</text>
+<text x="3430.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Summarise for</text>
+<text x="3430.0" y="139" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">router</text>
+<rect x="3600" y="0" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="3650.0" y="57.0" font-size="19" font-weight="700" fill="#5c7cfa" text-anchor="middle">SET</text>
+<text x="3650.0" y="122" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Return result</text>
+<rect x="2200" y="-120" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="2250.0" y="-63.0" font-size="19" font-weight="700" fill="#2f9e44" text-anchor="middle">IF</text>
+<text x="2250.0" y="2" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Docs autonomy =</text>
+<text x="2250.0" y="19" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">auto?</text>
+<rect x="2430" y="-300" width="100" height="100" rx="10" fill="#ffffff" stroke="#e03131" stroke-width="3"/>
+<text x="2480.0" y="-243.0" font-size="15" font-weight="700" fill="#4a154b" text-anchor="middle">SLACK</text>
+<rect x="2500" y="-312" width="42" height="20" rx="10" fill="#e03131"/><text x="2521" y="-297" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">GATE</text>
+<text x="2480.0" y="-178" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Gate: confirm</text>
+<text x="2480.0" y="-161" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">filing</text>
+<text x="2480.0" y="-142" font-size="11.5" fill="#6a737d" text-anchor="middle">send and wait: approval</text>
+<rect x="2660" y="-300" width="100" height="100" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="2"/>
+<text x="2710.0" y="-243.0" font-size="19" font-weight="700" fill="#2f9e44" text-anchor="middle">IF</text>
+<text x="2710.0" y="-178" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">Gate: confirm</text>
+<text x="2710.0" y="-161" font-size="14" font-weight="600" fill="#1f2328" text-anchor="middle">filing: approved?</text><text x="1104.0" y="516" font-size="13" fill="#868e96">Section 2 of 3</text></svg>

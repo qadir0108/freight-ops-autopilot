@@ -91,13 +91,12 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT intent, stage, count(*) AS n FROM ops_audit WHERE created_at >= current_date - 1 AND created_at < current_date GROUP BY 1, 2 ORDER BY 1, 2",
-        "options": {}
+        "query": "SELECT intent, stage, COUNT(*) AS n FROM ops.audit_log WHERE created_at >= DATEADD(day, -1, CAST(SYSUTCDATETIME() AS date)) AND created_at < CAST(SYSUTCDATETIME() AS date) GROUP BY intent, stage ORDER BY intent, stage"
       },
       "id": "5f3127b1-3e2f-5d56-91aa-127215630141",
       "name": "Inbox stats (yesterday)",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
       "position": [
         240,
         160

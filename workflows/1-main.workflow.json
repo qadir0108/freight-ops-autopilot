@@ -211,15 +211,12 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO ops_audit (message_hash, channel, sender, stage, intent, detail, created_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())",
-        "options": {
-          "queryReplacement": "={{ [$json.message_hash, $json.channel, $json.sender, 'received', $json.intent || null, JSON.stringify($json.audit || {})] }}"
-        }
+        "query": "=INSERT INTO ops.audit_log (message_hash, channel, sender, stage, intent, detail, created_at) VALUES (N'{{ String($json.message_hash || $execution.id).replace(/'/g, \"''\") }}', N'{{ String($json.channel || \"\").replace(/'/g, \"''\") }}', N'{{ String($json.sender || \"\").replace(/'/g, \"''\") }}', N'received', N'{{ String($json.intent || \"\").replace(/'/g, \"''\") }}', N'{{ String(JSON.stringify($json.audit || {})).replace(/'/g, \"''\") }}', SYSUTCDATETIME())"
       },
       "id": "0e2fb701-2f31-503d-9823-a9297de05dba",
       "name": "Audit: received",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
       "position": [
         1140,
         130
@@ -288,7 +285,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2280,
+        2380,
         130
       ]
     },
@@ -334,7 +331,7 @@
       "type": "@n8n/n8n-nodes-langchain.textClassifier",
       "typeVersion": 1.1,
       "position": [
-        2500,
+        2600,
         130
       ]
     },
@@ -354,7 +351,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        2500,
+        2600,
         360
       ]
     },
@@ -370,7 +367,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2800,
+        2940,
         -1240
       ]
     },
@@ -388,7 +385,7 @@
       "type": "@n8n/n8n-nodes-langchain.informationExtractor",
       "typeVersion": 1.2,
       "position": [
-        2800,
+        2940,
         -980
       ]
     },
@@ -408,7 +405,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        2800,
+        2940,
         -750
       ]
     },
@@ -428,7 +425,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3040,
+        3280,
         -980
       ],
       "retryOnFail": true,
@@ -464,7 +461,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        3280,
+        3520,
         -980
       ]
     },
@@ -484,7 +481,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3760,
+        4000,
         -1080
       ],
       "retryOnFail": true,
@@ -506,7 +503,7 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.2,
       "position": [
-        4000,
+        4240,
         -1080
       ],
       "webhookId": "b93fba67-bb85-5b1c-bd3f-d4e39f05c56b"
@@ -543,7 +540,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        3520,
+        3760,
         -860
       ],
       "webhookId": "5776c042-448f-55be-bab4-7946900aba53"
@@ -577,7 +574,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        3760,
+        4000,
         -860
       ]
     },
@@ -596,7 +593,7 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.2,
       "position": [
-        4000,
+        4240,
         -740
       ],
       "webhookId": "fc05b899-2484-5529-82a2-75988188fd7a"
@@ -604,23 +601,20 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO ops_audit (message_hash, channel, sender, stage, intent, detail, created_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())",
-        "options": {
-          "queryReplacement": "={{ [$json.message_hash, $json.channel, $json.sender, 'booking_done', $json.intent || null, JSON.stringify($json.audit || {})] }}"
-        }
+        "query": "=INSERT INTO ops.audit_log (message_hash, channel, sender, stage, intent, detail, created_at) VALUES (N'{{ String($json.message_hash || $execution.id).replace(/'/g, \"''\") }}', N'{{ String($json.channel || \"\").replace(/'/g, \"''\") }}', N'{{ String($json.sender || \"\").replace(/'/g, \"''\") }}', N'booking_done', N'{{ String($json.intent || \"\").replace(/'/g, \"''\") }}', N'{{ String(JSON.stringify($json.audit || {})).replace(/'/g, \"''\") }}', SYSUTCDATETIME())"
       },
       "id": "5e835aa2-b3e2-5524-b9f1-6c1822779c78",
       "name": "Audit: booking",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
       "position": [
-        4240,
+        4580,
         -980
       ]
     },
     {
       "parameters": {
-        "content": "### B. Tracking agent\nA Claude agent with read-only tools: shipment lookup and live ETA from the TMS, and the policy knowledge base (Qdrant). Conversation memory per customer thread in Postgres.",
+        "content": "### B. Tracking agent\nA Claude agent with read-only tools: shipment lookup and live ETA from the TMS, and the policy knowledge base (Azure AI Search). Conversation memory per customer thread in Azure Cache for Redis.",
         "width": 520,
         "height": 150,
         "color": 5
@@ -630,7 +624,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2800,
+        2940,
         -350
       ]
     },
@@ -648,7 +642,7 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3,
       "position": [
-        3040,
+        3280,
         -120
       ]
     },
@@ -668,7 +662,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        2800,
+        2940,
         110
       ]
     },
@@ -676,14 +670,15 @@
       "parameters": {
         "sessionIdType": "customKey",
         "sessionKey": "={{ $('Redact PII + injection check').item.json.thread_id }}",
+        "sessionTTL": 604800,
         "contextWindowLength": 10
       },
       "id": "eb768c7c-d7e0-587e-bcc4-6eaeaca773b0",
-      "name": "Memory (Postgres)",
-      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
-      "typeVersion": 1.3,
+      "name": "Memory (Azure Cache for Redis)",
+      "type": "@n8n/n8n-nodes-langchain.memoryRedisChat",
+      "typeVersion": 1.5,
       "position": [
-        2980,
+        3120,
         110
       ]
     },
@@ -707,7 +702,7 @@
       "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
       "typeVersion": 1.1,
       "position": [
-        3160,
+        3400,
         110
       ]
     },
@@ -731,7 +726,7 @@
       "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
       "typeVersion": 1.1,
       "position": [
-        3340,
+        3580,
         110
       ]
     },
@@ -740,20 +735,16 @@
         "mode": "retrieve-as-tool",
         "toolName": "policy_search",
         "toolDescription": "Search the carrier's operations policies: cut-offs, dangerous goods, tailgate, redelivery, claims.",
-        "qdrantCollection": {
-          "__rl": true,
-          "mode": "id",
-          "value": "ops_policies"
-        },
+        "indexName": "ops-policies",
         "topK": 4,
         "options": {}
       },
       "id": "2540b583-4680-5eb2-9fe8-ee0614fbb5bc",
-      "name": "Tool: policy search (Qdrant)",
-      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "name": "Tool: policy search (Azure AI Search)",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreAzureAISearch",
       "typeVersion": 1.3,
       "position": [
-        3520,
+        3760,
         110
       ]
     },
@@ -763,11 +754,11 @@
         "options": {}
       },
       "id": "9e6c28a4-0bcd-555b-a316-df4a9a571164",
-      "name": "Embeddings (policies)",
-      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
-      "typeVersion": 1.2,
+      "name": "Embeddings (Azure OpenAI)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsAzureOpenAi",
+      "typeVersion": 1,
       "position": [
-        3520,
+        3760,
         300
       ]
     },
@@ -786,7 +777,7 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.2,
       "position": [
-        4460,
+        4800,
         -120
       ],
       "webhookId": "22921d4e-6181-5e64-94ae-69cedfed6845"
@@ -794,17 +785,14 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO ops_audit (message_hash, channel, sender, stage, intent, detail, created_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())",
-        "options": {
-          "queryReplacement": "={{ [$json.message_hash, $json.channel, $json.sender, 'tracking_answered', $json.intent || null, JSON.stringify($json.audit || {})] }}"
-        }
+        "query": "=INSERT INTO ops.audit_log (message_hash, channel, sender, stage, intent, detail, created_at) VALUES (N'{{ String($json.message_hash || $execution.id).replace(/'/g, \"''\") }}', N'{{ String($json.channel || \"\").replace(/'/g, \"''\") }}', N'{{ String($json.sender || \"\").replace(/'/g, \"''\") }}', N'tracking_answered', N'{{ String($json.intent || \"\").replace(/'/g, \"''\") }}', N'{{ String(JSON.stringify($json.audit || {})).replace(/'/g, \"''\") }}', SYSUTCDATETIME())"
       },
       "id": "5954de4c-2dc3-559b-aaa3-a3f8cc9591f8",
       "name": "Audit: tracking",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
       "position": [
-        4700,
+        5040,
         -120
       ]
     },
@@ -820,7 +808,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2800,
+        2940,
         530
       ]
     },
@@ -855,7 +843,7 @@
       "type": "@n8n/n8n-nodes-langchain.informationExtractor",
       "typeVersion": 1.2,
       "position": [
-        2800,
+        2940,
         760
       ]
     },
@@ -875,7 +863,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        2800,
+        2940,
         990
       ]
     },
@@ -892,7 +880,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3040,
+        3280,
         760
       ],
       "retryOnFail": true,
@@ -912,7 +900,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3280,
+        3520,
         760
       ],
       "retryOnFail": true,
@@ -928,7 +916,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3520,
+        3760,
         760
       ]
     },
@@ -961,7 +949,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        3760,
+        4000,
         760
       ]
     },
@@ -975,7 +963,7 @@
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.7,
       "position": [
-        4000,
+        4240,
         660
       ]
     },
@@ -995,7 +983,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
       "typeVersion": 1.3,
       "position": [
-        4000,
+        4240,
         890
       ]
     },
@@ -1031,7 +1019,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        4240,
+        4580,
         660
       ],
       "webhookId": "28f5eae8-8e33-5c38-8e23-05c1cafde2b4"
@@ -1051,7 +1039,7 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.2,
       "position": [
-        4940,
+        5280,
         660
       ],
       "webhookId": "54496324-8a6a-5eaf-8bca-c92f446567ae"
@@ -1071,7 +1059,7 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.2,
       "position": [
-        4700,
+        5040,
         1020
       ],
       "webhookId": "1e53384d-b277-58fb-8871-aae2d7b52541"
@@ -1079,17 +1067,14 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO ops_audit (message_hash, channel, sender, stage, intent, detail, created_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())",
-        "options": {
-          "queryReplacement": "={{ [$json.message_hash, $json.channel, $json.sender, 'dispute_closed', $json.intent || null, JSON.stringify($json.audit || {})] }}"
-        }
+        "query": "=INSERT INTO ops.audit_log (message_hash, channel, sender, stage, intent, detail, created_at) VALUES (N'{{ String($json.message_hash || $execution.id).replace(/'/g, \"''\") }}', N'{{ String($json.channel || \"\").replace(/'/g, \"''\") }}', N'{{ String($json.sender || \"\").replace(/'/g, \"''\") }}', N'dispute_closed', N'{{ String($json.intent || \"\").replace(/'/g, \"''\") }}', N'{{ String(JSON.stringify($json.audit || {})).replace(/'/g, \"''\") }}', SYSUTCDATETIME())"
       },
       "id": "86041419-991d-5781-bbe9-b252990acf7d",
       "name": "Audit: dispute",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
       "position": [
-        5180,
+        5520,
         760
       ]
     },
@@ -1105,7 +1090,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2800,
+        2940,
         1300
       ]
     },
@@ -1133,7 +1118,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.3,
       "position": [
-        2800,
+        2940,
         1480
       ]
     },
@@ -1152,7 +1137,7 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.2,
       "position": [
-        3040,
+        3280,
         1480
       ],
       "webhookId": "fc85781a-baed-5756-9046-d8387cb896f2"
@@ -1160,17 +1145,14 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO ops_audit (message_hash, channel, sender, stage, intent, detail, created_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())",
-        "options": {
-          "queryReplacement": "={{ [$json.message_hash, $json.channel, $json.sender, 'documents_filed', $json.intent || null, JSON.stringify($json.audit || {})] }}"
-        }
+        "query": "=INSERT INTO ops.audit_log (message_hash, channel, sender, stage, intent, detail, created_at) VALUES (N'{{ String($json.message_hash || $execution.id).replace(/'/g, \"''\") }}', N'{{ String($json.channel || \"\").replace(/'/g, \"''\") }}', N'{{ String($json.sender || \"\").replace(/'/g, \"''\") }}', N'documents_filed', N'{{ String($json.intent || \"\").replace(/'/g, \"''\") }}', N'{{ String(JSON.stringify($json.audit || {})).replace(/'/g, \"''\") }}', SYSUTCDATETIME())"
       },
       "id": "38109c95-9c75-57f0-b886-790eecf809bb",
       "name": "Audit: documents",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
       "position": [
-        3280,
+        3520,
         1480
       ]
     },
@@ -1186,7 +1168,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2800,
+        2940,
         1710
       ]
     },
@@ -1203,7 +1185,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        2800,
+        2940,
         1900
       ],
       "retryOnFail": true,
@@ -1219,7 +1201,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3040,
+        3280,
         1900
       ]
     },
@@ -1239,7 +1221,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3280,
+        3520,
         1900
       ],
       "retryOnFail": true,
@@ -1262,7 +1244,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        3520,
+        3760,
         1900
       ],
       "webhookId": "221e6562-3c16-5894-9335-7523779db0bb"
@@ -1282,7 +1264,7 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.2,
       "position": [
-        4220,
+        4460,
         1900
       ],
       "webhookId": "8c0911ef-52e4-5900-91a5-5242b23303e4"
@@ -1290,17 +1272,14 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO ops_audit (message_hash, channel, sender, stage, intent, detail, created_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())",
-        "options": {
-          "queryReplacement": "={{ [$json.message_hash, $json.channel, $json.sender, 'complaint_escalated', $json.intent || null, JSON.stringify($json.audit || {})] }}"
-        }
+        "query": "=INSERT INTO ops.audit_log (message_hash, channel, sender, stage, intent, detail, created_at) VALUES (N'{{ String($json.message_hash || $execution.id).replace(/'/g, \"''\") }}', N'{{ String($json.channel || \"\").replace(/'/g, \"''\") }}', N'{{ String($json.sender || \"\").replace(/'/g, \"''\") }}', N'complaint_escalated', N'{{ String($json.intent || \"\").replace(/'/g, \"''\") }}', N'{{ String(JSON.stringify($json.audit || {})).replace(/'/g, \"''\") }}', SYSUTCDATETIME())"
       },
       "id": "358330fb-642e-5267-b109-d9754404b115",
       "name": "Audit: complaint",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
       "position": [
-        4460,
+        4800,
         1900
       ]
     },
@@ -1320,7 +1299,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        2800,
+        2940,
         2250
       ],
       "webhookId": "04446be0-3267-54b1-af5a-4cae396ab4c9"
@@ -1475,7 +1454,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        3400,
+        3640,
         -1210
       ]
     },
@@ -1508,7 +1487,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        3760,
+        4000,
         -120
       ]
     },
@@ -1544,7 +1523,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        3990,
+        4230,
         30
       ],
       "webhookId": "f495c59e-8100-5666-92d4-0833a7991583"
@@ -1578,7 +1557,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        4220,
+        4460,
         30
       ]
     },
@@ -1598,7 +1577,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        4460,
+        4800,
         180
       ],
       "webhookId": "4ca62e34-550f-5121-aa7f-37be39c8c773"
@@ -1632,7 +1611,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        4470,
+        4810,
         660
       ]
     },
@@ -1652,7 +1631,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        4700,
+        5040,
         510
       ],
       "webhookId": "56c2214a-768c-51dd-9eca-40c2501a0de1"
@@ -1689,7 +1668,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        4000,
+        4240,
         1040
       ],
       "webhookId": "e9c41e72-e514-5dc1-8536-468da16950f9"
@@ -1723,7 +1702,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        4230,
+        4470,
         1040
       ]
     },
@@ -1743,7 +1722,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        4700,
+        5040,
         1220
       ],
       "webhookId": "32306d54-f1f0-55b2-bcfe-d47fe3dd871a"
@@ -1780,7 +1759,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        3760,
+        4000,
         2050
       ],
       "webhookId": "908f54ce-102c-55b5-b6d3-f8167308f8a6"
@@ -1814,7 +1793,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        3990,
+        4230,
         2050
       ]
     },
@@ -1825,7 +1804,7 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        4220,
+        4460,
         2200
       ]
     },
@@ -1843,6 +1822,20 @@
       "position": [
         920,
         -560
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=INSERT INTO ops.audit_log (message_hash, channel, sender, stage, intent, detail, created_at) VALUES (N'{{ String($json.message_hash || $execution.id).replace(/'/g, \"''\") }}', N'{{ String($json.channel || \"\").replace(/'/g, \"''\") }}', N'{{ String($json.sender || \"\").replace(/'/g, \"''\") }}', N'handed_to_person', N'{{ String($json.intent || \"\").replace(/'/g, \"''\") }}', N'{{ String(JSON.stringify($json.audit || {})).replace(/'/g, \"''\") }}', SYSUTCDATETIME())"
+      },
+      "id": "05764587-4d6e-55d6-8ebc-ec5fa152a42b",
+      "name": "Audit: handed to a person",
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        5780,
+        1500
       ]
     }
   ],
@@ -2152,7 +2145,7 @@
         ]
       ]
     },
-    "Memory (Postgres)": {
+    "Memory (Azure Cache for Redis)": {
       "ai_memory": [
         [
           {
@@ -2185,7 +2178,7 @@
         ]
       ]
     },
-    "Tool: policy search (Qdrant)": {
+    "Tool: policy search (Azure AI Search)": {
       "ai_tool": [
         [
           {
@@ -2196,11 +2189,11 @@
         ]
       ]
     },
-    "Embeddings (policies)": {
+    "Embeddings (Azure OpenAI)": {
       "ai_embedding": [
         [
           {
-            "node": "Tool: policy search (Qdrant)",
+            "node": "Tool: policy search (Azure AI Search)",
             "type": "ai_embedding",
             "index": 0
           }
@@ -2616,6 +2609,83 @@
         [
           {
             "node": "Ops replies personally",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: #ops-inbox (unrouted)": {
+      "main": [
+        [
+          {
+            "node": "Audit: handed to a person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: paused, handle manually": {
+      "main": [
+        [
+          {
+            "node": "Audit: handed to a person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: quarantined for review": {
+      "main": [
+        [
+          {
+            "node": "Audit: handed to a person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: reply manually (tracking)": {
+      "main": [
+        [
+          {
+            "node": "Audit: handed to a person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: Finance handles (credit)": {
+      "main": [
+        [
+          {
+            "node": "Audit: handed to a person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: Finance handles (no variance)": {
+      "main": [
+        [
+          {
+            "node": "Audit: handed to a person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ops replies personally": {
+      "main": [
+        [
+          {
+            "node": "Audit: handed to a person",
             "type": "main",
             "index": 0
           }

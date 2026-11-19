@@ -32,6 +32,9 @@ WF_IDS = {
 }
 
 
+from azure_layer import azure
+
+
 class Flow:
     def __init__(self, key: str, name: str):
         self.key, self.name = key, name
@@ -758,13 +761,29 @@ def govern_kb(f: Flow):
             n["position"] = [2000, 330]
 
 
+def audit_handoffs(m: Flow, k: Flow):
+    """Every path that hands work to a person also writes an audit row."""
+    ends = ["Slack: #ops-inbox (unrouted)", "Slack: paused, handle manually", "Slack: quarantined for review", "Slack: reply manually (tracking)",
+            "Slack: Finance handles (credit)", "Slack: Finance handles (no variance)", "Ops replies personally"]
+    xs = [n["position"][0] for n in m.nodes]
+    pg_log(m, "Audit: handed to a person", (max(xs) + 260, 1500), "handed_to_person")
+    for n in ends:
+        m.link(n, "Audit: handed to a person")
+    xs = [n["position"][0] for n in k.nodes]
+    pg_log(k, "Audit: knowledge base run", (max(xs) + 240, -60), "kb_run")
+    for n in ("Slack: KB updated", "Slack: re-index skipped"):
+        k.link(n, "Audit: knowledge base run")
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     m, d, k = build_main(), build_docs(), build_kb()
     govern_main(m)
     govern_docs(d)
     govern_kb(k)
+    audit_handoffs(m, k)
     flows = [m, d, k, build_brief(), build_err()]
+    azure(flows)   # Transynq runs on Azure: Azure SQL, Blob Storage, AI Search, Azure OpenAI embeddings, Redis
     total = 0
     for i, fl in enumerate(flows, 1):
         data = fl.export()

@@ -67,15 +67,12 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO ops_audit (message_hash, channel, sender, stage, intent, detail, created_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, now())",
-        "options": {
-          "queryReplacement": "={{ [$json.message_hash, $json.channel, $json.sender, 'error', $json.intent || null, JSON.stringify($json.audit || {})] }}"
-        }
+        "query": "=INSERT INTO ops.audit_log (message_hash, channel, sender, stage, intent, detail, created_at) VALUES (N'{{ String($json.message_hash || $execution.id).replace(/'/g, \"''\") }}', N'{{ String($json.channel || \"\").replace(/'/g, \"''\") }}', N'{{ String($json.sender || \"\").replace(/'/g, \"''\") }}', N'error', N'{{ String($json.intent || \"\").replace(/'/g, \"''\") }}', N'{{ String(JSON.stringify($json.audit || {})).replace(/'/g, \"''\") }}', SYSUTCDATETIME())"
       },
       "id": "422617be-c1e7-5417-a6ac-4a5a54f921fd",
       "name": "Audit: error",
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.6,
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
       "position": [
         480,
         100

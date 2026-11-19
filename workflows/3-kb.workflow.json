@@ -6,7 +6,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Knowledge base ingestion (RAG)\nNightly: finds policy documents changed in the Ops Policies Drive folder, loads, splits and embeds them into the Qdrant collection the tracking agent searches. Unchanged files are skipped.",
+        "content": "## Knowledge base ingestion (RAG)\nNightly: finds policy documents changed in the ops-policies Blob container, loads, splits and embeds them into the Azure AI Search index the tracking agent searches. Unchanged files are skipped.",
         "width": 640,
         "height": 180
       },
@@ -41,24 +41,21 @@
     },
     {
       "parameters": {
-        "resource": "fileFolder",
-        "searchMethod": "query",
-        "queryString": "='{{ $env.POLICY_FOLDER_ID }}' in parents and modifiedTime > '{{ $now.minus({days: 1}).toISO() }}' and trashed = false",
+        "authentication": "oAuth2",
+        "resource": "blob",
+        "operation": "getAll",
+        "container": {
+          "__rl": true,
+          "mode": "id",
+          "value": "ops-policies"
+        },
         "returnAll": true,
-        "filter": {},
-        "options": {
-          "fields": [
-            "id",
-            "name",
-            "mimeType",
-            "modifiedTime"
-          ]
-        }
+        "options": {}
       },
       "id": "c9109d4d-885a-5e3a-90c9-18f4eca8f9de",
-      "name": "Drive: changed policy docs",
-      "type": "n8n-nodes-base.googleDrive",
-      "typeVersion": 3,
+      "name": "Blob: policy docs",
+      "type": "n8n-nodes-base.azureStorage",
+      "typeVersion": 1,
       "position": [
         220,
         0
@@ -79,24 +76,25 @@
     },
     {
       "parameters": {
-        "operation": "download",
-        "fileId": {
+        "authentication": "oAuth2",
+        "resource": "blob",
+        "operation": "get",
+        "container": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $json.id }}"
+          "value": "ops-policies"
         },
-        "options": {
-          "googleFileConversion": {
-            "conversion": {
-              "docsToFormat": "text/plain"
-            }
-          }
-        }
+        "blob": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.name }}"
+        },
+        "options": {}
       },
       "id": "ece7a7f3-e33f-566d-8e60-1717a0e4f4c8",
-      "name": "Drive: download",
-      "type": "n8n-nodes-base.googleDrive",
-      "typeVersion": 3,
+      "name": "Blob: download",
+      "type": "n8n-nodes-base.azureStorage",
+      "typeVersion": 1,
       "position": [
         1560,
         100
@@ -105,16 +103,12 @@
     {
       "parameters": {
         "mode": "insert",
-        "qdrantCollection": {
-          "__rl": true,
-          "mode": "id",
-          "value": "ops_policies"
-        },
+        "indexName": "ops-policies",
         "options": {}
       },
       "id": "a11ba719-eec7-5d29-9dd7-70fd15c330fa",
-      "name": "Qdrant: upsert chunks",
-      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "name": "Azure AI Search: upsert chunks",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreAzureAISearch",
       "typeVersion": 1.3,
       "position": [
         1800,
@@ -133,7 +127,7 @@
               },
               {
                 "name": "modified",
-                "value": "={{ $('One file at a time').item.json.modifiedTime }}"
+                "value": "={{ $('One file at a time').item.json.properties?.lastModified }}"
               }
             ]
           }
@@ -169,9 +163,9 @@
         "options": {}
       },
       "id": "910314ba-3d1b-59e0-a847-edc277b9e355",
-      "name": "Embeddings",
-      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
-      "typeVersion": 1.2,
+      "name": "Embeddings (Azure OpenAI)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsAzureOpenAi",
+      "typeVersion": 1,
       "position": [
         2000,
         330
@@ -185,7 +179,7 @@
           "value": "#automation",
           "mode": "name"
         },
-        "text": "=:books: Knowledge base refreshed: {{ $('Drive: changed policy docs').all().length }} policy file(s) re-indexed.",
+        "text": "=:books: Knowledge base refreshed: {{ $('Blob: policy docs').all().length }} policy file(s) re-indexed.",
         "otherOptions": {}
       },
       "id": "270d8ff5-5f80-5329-99c6-d56469926db5",
@@ -312,7 +306,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return $('Drive: changed policy docs').all();"
+        "jsCode": "return $('Changed in last 24h').all();"
       },
       "id": "8beadb73-be79-5bed-91ca-b43c094855d1",
       "name": "Files to index",
@@ -322,6 +316,33 @@
         1100,
         0
       ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=INSERT INTO ops.audit_log (message_hash, channel, sender, stage, intent, detail, created_at) VALUES (N'{{ String($json.message_hash || $execution.id).replace(/'/g, \"''\") }}', N'{{ String($json.channel || \"\").replace(/'/g, \"''\") }}', N'{{ String($json.sender || \"\").replace(/'/g, \"''\") }}', N'kb_run', N'{{ String($json.intent || \"\").replace(/'/g, \"''\") }}', N'{{ String(JSON.stringify($json.audit || {})).replace(/'/g, \"''\") }}', SYSUTCDATETIME())"
+      },
+      "id": "5346e4bb-f0d0-5b23-a495-248d3fb9f110",
+      "name": "Audit: knowledge base run",
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const since = Date.now() - 24 * 3600 * 1000;\nreturn $input.all().filter(i => new Date(i.json.properties?.lastModified || i.json.lastModified || 0).getTime() > since);"
+      },
+      "id": "e3814b6e-5ecd-550e-8d55-a97f39706836",
+      "name": "Changed in last 24h",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        330,
+        160
+      ]
     }
   ],
   "connections": {
@@ -329,7 +350,7 @@
       "ai_document": [
         [
           {
-            "node": "Qdrant: upsert chunks",
+            "node": "Azure AI Search: upsert chunks",
             "type": "ai_document",
             "index": 0
           }
@@ -347,11 +368,11 @@
         ]
       ]
     },
-    "Embeddings": {
+    "Embeddings (Azure OpenAI)": {
       "ai_embedding": [
         [
           {
-            "node": "Qdrant: upsert chunks",
+            "node": "Azure AI Search: upsert chunks",
             "type": "ai_embedding",
             "index": 0
           }
@@ -362,18 +383,18 @@
       "main": [
         [
           {
-            "node": "Drive: changed policy docs",
+            "node": "Blob: policy docs",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Drive: changed policy docs": {
+    "Blob: policy docs": {
       "main": [
         [
           {
-            "node": "List for approval",
+            "node": "Changed in last 24h",
             "type": "main",
             "index": 0
           }
@@ -391,25 +412,25 @@
         ],
         [
           {
-            "node": "Drive: download",
+            "node": "Blob: download",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Drive: download": {
+    "Blob: download": {
       "main": [
         [
           {
-            "node": "Qdrant: upsert chunks",
+            "node": "Azure AI Search: upsert chunks",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Qdrant: upsert chunks": {
+    "Azure AI Search: upsert chunks": {
       "main": [
         [
           {
@@ -465,6 +486,39 @@
         [
           {
             "node": "One file at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: KB updated": {
+      "main": [
+        [
+          {
+            "node": "Audit: knowledge base run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack: re-index skipped": {
+      "main": [
+        [
+          {
+            "node": "Audit: knowledge base run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Changed in last 24h": {
+      "main": [
+        [
+          {
+            "node": "List for approval",
             "type": "main",
             "index": 0
           }

@@ -6,7 +6,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Document processing (sub-workflow)\nSplits attachments, reads PDFs as text and photos with Claude vision, extracts a structured POD / BOL / DG record, checks it against the TMS consignment, files it in Google Drive and updates the TMS. Low-confidence reads go to a person.",
+        "content": "## Document processing (sub-workflow)\nSplits attachments, reads PDFs as text and photos with Claude vision, extracts a structured POD / BOL / DG record, checks it against the TMS consignment, files it in Azure Blob Storage and updates the TMS. Low-confidence reads go to a person.",
         "width": 680,
         "height": 200
       },
@@ -220,7 +220,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        1380,
+        1480,
         0
       ],
       "retryOnFail": true,
@@ -236,7 +236,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1620,
+        1720,
         0
       ]
     },
@@ -269,31 +269,31 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        1860,
+        1960,
         0
       ]
     },
     {
       "parameters": {
-        "name": "={{ $json.consignment }}_{{ $json.document_type }}_{{ $now.toFormat('yyyyMMdd-HHmm') }}",
-        "driveId": {
-          "__rl": true,
-          "mode": "list",
-          "value": "My Drive"
-        },
-        "folderId": {
+        "authentication": "oAuth2",
+        "resource": "blob",
+        "operation": "create",
+        "container": {
           "__rl": true,
           "mode": "id",
-          "value": "={{ $env.DOCS_FOLDER_ID || 'root' }}"
+          "value": "ops-documents"
         },
+        "blobCreate": "={{ $json.consignment }}/{{ $json.document_type }}-{{ $execution.id }}.pdf",
+        "from": "binary",
+        "binaryPropertyName": "data",
         "options": {}
       },
       "id": "5f4202e2-5aa7-5a7d-96ab-76e1b0e072eb",
-      "name": "Drive: file document",
-      "type": "n8n-nodes-base.googleDrive",
-      "typeVersion": 3,
+      "name": "Blob: file document",
+      "type": "n8n-nodes-base.azureStorage",
+      "typeVersion": 1,
       "position": [
-        2800,
+        2900,
         -120
       ]
     },
@@ -306,14 +306,14 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ type: $('Cross-check').item.json.document_type, drive_file_id: $json.id, delivered_at: $('Cross-check').item.json.delivered_at }) }}"
+        "jsonBody": "={{ JSON.stringify({ type: $('Cross-check').item.json.document_type, blob: 'ops-documents/' + $('Cross-check').item.json.consignment + '/' + $('Cross-check').item.json.document_type + '-' + $execution.id + '.pdf', delivered_at: $('Cross-check').item.json.delivered_at }) }}"
       },
       "id": "5574eebc-8f7c-58d7-b93d-d81916679134",
       "name": "TMS: attach + update status",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.3,
       "position": [
-        3040,
+        3140,
         -120
       ],
       "retryOnFail": true,
@@ -336,7 +336,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        2800,
+        2900,
         140
       ],
       "webhookId": "ba09159a-cd4e-5ce9-b32c-7144216330a7"
@@ -352,7 +352,7 @@
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        3280,
+        3380,
         0
       ]
     },
@@ -382,7 +382,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3500,
+        3600,
         0
       ]
     },
@@ -415,7 +415,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        2100,
+        2200,
         -120
       ]
     },
@@ -451,7 +451,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.4,
       "position": [
-        2330,
+        2430,
         -300
       ],
       "webhookId": "881d980a-4678-5d93-92aa-ad707c4c9cff"
@@ -485,7 +485,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
       "position": [
-        2560,
+        2660,
         -300
       ]
     }
@@ -633,7 +633,7 @@
         ]
       ]
     },
-    "Drive: file document": {
+    "Blob: file document": {
       "main": [
         [
           {
@@ -692,7 +692,7 @@
       "main": [
         [
           {
-            "node": "Drive: file document",
+            "node": "Blob: file document",
             "type": "main",
             "index": 0
           }
@@ -710,7 +710,7 @@
       "main": [
         [
           {
-            "node": "Drive: file document",
+            "node": "Blob: file document",
             "type": "main",
             "index": 0
           }
