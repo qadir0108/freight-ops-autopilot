@@ -102,9 +102,9 @@ Key Vault, Claude for reasoning. Workflows import inactive with <code>n8n import
 
 if __name__ == "__main__":
     build(dict(
-        title="Transportation & Freight Automation", kicker="Design document · n8n + Claude + Python · Transynq on Azure SQL + Azure",
+        title="Transportation & Freight Automation", author="Kamran Qadir · AI Automation Expert & AI Transformation Lead · Software Architect (Remote), Transfocus Solutions Pty Ltd, Australia, 2020–2025", kicker="Design document · n8n + Claude + Python · Transynq on Azure SQL + Azure",
         subtitle="Freight Inbox Agent (booking emails to priced bookings) and Freight Ops Autopilot (the whole operations inbox), with human gates and audit.",
-        disclaimer="Reference designs and working code by Kamran Qadir, Founder & Chief Architect of Transynq, the .NET / Azure transport management system these flows are built for.",
+        disclaimer="Reference designs and working code by Kamran Qadir, drawing on the transport management systems he architected and built at Transfocus.",
         out=ROOT / "docs" / "Transportation-Flows-Design.html", images="images",
         wf_paths=sorted(INBOX.glob("*.json")) + sorted((ROOT / "workflows").glob("*.json")), systems=SYSTEMS,
         triggers={"FreightInboxGmailSl1": "Gmail, every minute", "FreightInboxSelfTst": "Manual", "FreightInboxWebhook1": "Webhook",
