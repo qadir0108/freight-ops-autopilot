@@ -46,3 +46,14 @@ python tools/build_transport_doc.py   # diagrams + docs/Transportation-Flows-Des
 
 ## License
 MIT
+
+---
+
+## About the author
+
+**Kamran Qadir** is a software, AI and data consultant and the founder of [Transynq](https://transynq.io), a transport management system.
+
+- [Case study: transportation and freight automation](https://kamranqadir.com/projects/transportation-freight-automation)
+- [Transport management and logistics consulting](https://kamranqadir.com/consulting/industries/transportation-logistics)
+
+[kamranqadir.com](https://kamranqadir.com) · [More repositories](https://qadir0108.github.io/open-source/) · [LinkedIn](https://www.linkedin.com/in/kamranqadir)
