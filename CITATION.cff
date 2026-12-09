@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this example, please cite it as below."
+title: "Freight Ops Autopilot: an n8n and Claude freight operations inbox automation"
+abstract: "A multi-agent n8n system that reads every customer message to a road carrier's operations team, sorts it into six intent lanes and handles it end to end, with fail-closed human approval gates, a kill switch, PII redaction and a full audit trail."
+type: software
+license: MIT
+version: 1.0.0
+date-released: "2026-11-19"
+url: "https://kamranqadir.com/projects/transportation-freight-automation"
+repository-code: "https://github.com/qadir0108/freight-ops-autopilot"
+keywords:
+  - n8n
+  - freight automation
+  - logistics
+  - transport management system
+  - ai agents
+  - human in the loop
+  - transynq
+authors:
+  - family-names: Qadir
+    given-names: Kamran
+    website: "https://kamranqadir.com"
